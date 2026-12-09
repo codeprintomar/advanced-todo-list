@@ -69,7 +69,7 @@ jobs:
         shell: pwsh
         run: |
           $env:QT_QPA_PLATFORM = ""
-          $app = Start-Process -FilePath "dist\AdvancedTodoList.exe" -PassThru
+          $app = Start-Process -FilePath "dist\AdvancedTodoList.exe" -ArgumentList "--demo" -PassThru
           Start-Sleep -Seconds 12
           $app.Refresh()
           if ($app.HasExited) { throw "the app exited on its own (code $($app.ExitCode))" }

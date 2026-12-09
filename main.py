@@ -218,6 +218,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=config.APP_NAME, add_help=True)
     parser.add_argument("--selftest", metavar="DIR", default=None,
                         help="render the main screens to PNG and exit")
+    parser.add_argument("--demo", action="store_true",
+                        help="open the main window with sample data (build check)")
     parser.add_argument("--lang", choices=("en", "ar"), default=None)
     parser.add_argument("--theme", choices=("dark", "light"), default=None)
     parser.add_argument("--version", action="store_true")
@@ -247,6 +249,17 @@ def main(argv=None):
     if args.selftest:
         run_selftest(args.selftest)
         return 0
+
+    if args.demo:
+        os.environ.setdefault(
+            "ATODO_DATA_DIR",
+            os.path.join(os.environ.get("TEMP", "/tmp"), "atodo-demo"))
+        username, _password = _seed_demo()
+        app = App(qapp)
+        window = MainWindow(app, username)
+        app.window = window
+        window.show()
+        return qapp.exec_()
 
     app = App(qapp)
     app.show_login()
