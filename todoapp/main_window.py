@@ -32,10 +32,20 @@ class MainWindow(QtWidgets.QMainWindow):
         self.setWindowTitle("%s · %s" % (tr("app_name"), username))
         self.setWindowIcon(icons.app_icon())
         width, height = self.state.get("size", (1180, 760))
+        # Never open bigger than the screen the user actually has.
+        screen = QtWidgets.QApplication.primaryScreen()
+        if screen is not None:
+            available = screen.availableGeometry()
+            width = min(int(width), max(920, available.width() - 40))
+            height = min(int(height), max(620, available.height() - 40))
         self.resize(int(width), int(height))
         if self.state.get("pos"):
             x, y = self.state["pos"]
             self.move(int(x), int(y))
+        elif screen is not None:
+            available = screen.availableGeometry()
+            self.move(available.center().x() - self.width() // 2,
+                      available.center().y() - self.height() // 2)
         self.setMinimumSize(960, 640)
         self.setLayoutDirection(QtCore.Qt.RightToLeft if i18n.is_rtl else QtCore.Qt.LeftToRight)
 
