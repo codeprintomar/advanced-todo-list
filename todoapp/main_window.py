@@ -8,7 +8,7 @@ from . import config, dialogs, export, icons, quickadd, theme, toggl
 from .i18n import category_label, i18n, tr
 from .storage import Task, TaskManager
 from .widgets import (Avatar, CalendarView, EmptyState, IconButton, ProgressRow,
-                      SearchField, StatsView, TaskRow, Toast)
+                      SearchField, StatsView, TaskRow, Toast, set_clock_24h)
 
 VIEWS = ("all", "calendar", "stats", "today", "upcoming", "done", "category")
 
@@ -286,7 +286,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self.scroll.setWidget(self.list_host)
 
         # the month view lives beside the list in a stack, so both keep their place
-        self.calendar = CalendarView(self.theme_name)
+        self.calendar = CalendarView(
+            self.theme_name, first_weekday=int(self.settings.get("first_weekday", 5)))
         self.calendar.day_selected.connect(self._on_calendar_day)
         self.calendar.month_changed.connect(self._on_calendar_month)
         self.calendar.today_requested.connect(self._on_calendar_today)
@@ -402,6 +403,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     # ------------------------------------------------------------- refresh
     def _refresh(self):
+        set_clock_24h(self.settings.get("clock_24h", True))
         self.title_label.setText(self._view_title())
         done, total = self.task_manager.counts()
         visible = self._visible_tasks()

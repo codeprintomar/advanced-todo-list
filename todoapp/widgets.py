@@ -8,6 +8,14 @@ from .i18n import category_label, i18n, month_name, tr, weekday_names
 
 RADIUS_AVATAR = 0.5
 
+_CLOCK_24H = True
+
+
+def set_clock_24h(value):
+    """Reminders follow the clock the person picked in Settings."""
+    global _CLOCK_24H
+    _CLOCK_24H = bool(value)
+
 
 def chip_style(color, background, bold=False, size=8.6):
     return (
@@ -257,12 +265,14 @@ def _format_when(when):
     from .i18n import i18n
     locale = QtCore.QLocale("ar" if i18n.is_rtl else "en")
     now = datetime.datetime.now()
+    clock = "%H:%M" if _CLOCK_24H else "%-I:%M %p"
     if when.date() == now.date():
-        return when.strftime("%H:%M")
+        return when.strftime(clock)
     if when.date() == (now + datetime.timedelta(days=1)).date():
-        return "%s %s" % (tr("tomorrow_short"), when.strftime("%H:%M"))
+        return "%s %s" % (tr("tomorrow_short"), when.strftime(clock))
     stamp = QtCore.QDateTime(when.year, when.month, when.day, when.hour, when.minute)
-    return locale.toString(stamp, "d MMM HH:mm")
+    pattern = "d MMM HH:mm" if _CLOCK_24H else "d MMM h:mm AP"
+    return locale.toString(stamp, pattern)
 
 
 class EmptyState(QtWidgets.QWidget):
@@ -445,9 +455,11 @@ class CalendarView(QtWidgets.QWidget):
 
     FIRST_WEEKDAY = 5  # Saturday, the way the week runs in Egypt
 
-    def __init__(self, theme_name="dark", parent=None):
+    def __init__(self, theme_name="dark", first_weekday=None, parent=None):
         super().__init__(parent)
         self.theme_name = theme_name
+        if first_weekday is not None:
+            self.FIRST_WEEKDAY = int(first_weekday)
         today = datetime.date.today()
         self.year = today.year
         self.month = today.month

@@ -6,7 +6,7 @@ import subprocess
 from PyQt5 import QtCore, QtGui, QtWidgets
 
 from . import config, icons, theme, toggl
-from .i18n import category_label, i18n, tr
+from .i18n import category_label, i18n, tr, weekday_names
 from .widgets import Avatar, IconButton
 
 
@@ -213,6 +213,31 @@ class SettingsDialog(BaseDialog):
         self.theme_combo.setCurrentIndex(0 if theme_name == "dark" else 1)
         self.theme_combo.currentIndexChanged.connect(self._theme_picked)
         form.addRow(tr("settings_theme"), self.theme_combo)
+
+        self.week_combo = QtWidgets.QComboBox()
+        names = weekday_names()
+        for offset in range(7):
+            weekday = (5 + offset) % 7  # Saturday first, then the rest of the week
+            self.week_combo.addItem(names[(weekday + 1) % 7], weekday)
+        current_week = int(self.settings.get("first_weekday", 5))
+        found = self.week_combo.findData(current_week)
+        self.week_combo.setCurrentIndex(found if found >= 0 else 0)
+        self.week_combo.currentIndexChanged.connect(self._week_picked)
+        form.addRow(tr("settings_first_day"), self.week_combo)
+
+        self.goal_spin = QtWidgets.QSpinBox()
+        self.goal_spin.setRange(1, 30)
+        self.goal_spin.setValue(int(self.settings.get("daily_goal", 5)))
+        self.goal_spin.valueChanged.connect(
+            lambda value: self.settings.set("daily_goal", int(value)))
+        form.addRow(tr("settings_daily_goal"), self.goal_spin)
+
+        self.clock_check = QtWidgets.QCheckBox(tr("settings_clock24"))
+        self.clock_check.setObjectName("StepCheck")
+        self.clock_check.setChecked(bool(self.settings.get("clock_24h", True)))
+        self.clock_check.toggled.connect(
+            lambda value: self.settings.set("clock_24h", bool(value)))
+        form.addRow("", self.clock_check)
         layout.addWidget(appearance)
 
         # integrations -----------------------------------------------------
@@ -273,6 +298,9 @@ class SettingsDialog(BaseDialog):
         self._refresh_toggl()
 
     # ---- handlers --------------------------------------------------------
+    def _week_picked(self, _index):
+        self.settings.set("first_weekday", int(self.week_combo.currentData()))
+
     def _language_picked(self, _index):
         code = self.language_combo.currentData()
         self.settings.set("language", code)

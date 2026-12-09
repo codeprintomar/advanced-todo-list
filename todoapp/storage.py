@@ -436,6 +436,9 @@ class Settings:
         "theme": "dark",
         "toggl_path": "",
         "last_user": "",
+        "first_weekday": 5,   # Saturday, the way the week runs in Egypt
+        "daily_goal": 5,
+        "clock_24h": True,
     }
 
     def __init__(self):
