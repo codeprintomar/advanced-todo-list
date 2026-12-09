@@ -112,3 +112,16 @@ jobs:
             --notes "Single-file Windows build of Advanced To-Do List ${{ github.run_number }}.
           Built from commit ${{ github.sha }} on a Windows runner. Screenshots in this
           release were taken from this exact executable."
+
+      - name: Expose the executable on an artifact branch
+        shell: bash
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp dist/AdvancedTodoList.exe ./AdvancedTodoList.exe
+          git checkout --orphan artifact-build
+          git rm -r --cached . > /dev/null
+          git add -f AdvancedTodoList.exe
+          git commit -m "Windows executable from build ${{ github.run_number }}"
+          git push --force origin artifact-build
