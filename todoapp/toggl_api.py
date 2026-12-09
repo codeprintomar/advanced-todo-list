@@ -16,6 +16,7 @@ import urllib.request
 from . import config
 
 API_ROOT = "https://api.track.toggl.com/api/v9"
+PROJECTS_URL = API_ROOT + "/me/projects"
 TIMEOUT = 20
 CACHE_SECONDS = 300        # a pull younger than five minutes is reused
 FIRST_WAIT_MINUTES = 15    # after a 402, wait before asking again
@@ -96,10 +97,13 @@ def read_cache():
     data.setdefault("fetched_at", "")
     data.setdefault("entries", [])
     data.setdefault("range", ["", ""])
+    data.setdefault("projects", {})
     data.setdefault("blocked_until", "")
     data.setdefault("wait_minutes", FIRST_WAIT_MINUTES)
     if not isinstance(data["entries"], list):
         data["entries"] = []
+    if not isinstance(data["projects"], dict):
+        data["projects"] = {}
     return data
 
 
@@ -160,6 +164,21 @@ def fetch_entries(token, start_date, end_date):
     return [item for item in payload if isinstance(item, dict)]
 
 
+def fetch_projects(token):
+    """id -> name, so a project card can say the project's real name.
+
+    One read per pull, from the same /me allowance as the entries.
+    """
+    payload = _request(PROJECTS_URL, token)
+    if not isinstance(payload, list):
+        return {}
+    names = {}
+    for item in payload:
+        if isinstance(item, dict) and item.get("id") is not None:
+            names[str(item["id"])] = str(item.get("name") or "").strip()
+    return names
+
+
 def refresh(force=False, now=None, days=30, start_date=None, end_date=None):
     """Pull the entries for a range, unless the cache already holds that range."""
     now = now or datetime.datetime.now()
@@ -192,9 +211,20 @@ def refresh(force=False, now=None, days=30, start_date=None, end_date=None):
             write_cache(cache)
         raise
 
+    try:
+        projects = fetch_projects(token)
+    except TogglError as error:
+        if error.kind == "rate":          # the entries are still worth keeping
+            projects = dict(cache.get("projects") or {})
+        elif error.kind == "auth":
+            raise
+        else:
+            projects = dict(cache.get("projects") or {})
+
     fresh = {
         "fetched_at": now.isoformat(timespec="seconds"),
         "entries": entries,
+        "projects": projects,
         "range": [start, end],
         "blocked_until": "",
         "wait_minutes": FIRST_WAIT_MINUTES,

@@ -300,6 +300,25 @@ def run():
         check("the wait is respected before asking again", False)
     except toggl_api.TogglError as error:
         check("the wait is respected before asking again", error.kind == "rate")
+    # project names come from one extra read per pull
+    def fake_with_projects(url, token):
+        if url.endswith("/me/projects"):
+            return [{"id": 7, "name": "GradeOS"}, {"id": 2, "name": "Admin"}]
+        return [{"description": "Physics revision", "start": "2026-12-09T09:00:00+00:00",
+                 "duration": 3600, "project_id": 7}]
+
+    toggl_api._request = fake_with_projects
+    toggl_api.write_cache({"fetched_at": "", "entries": [], "range": ["", ""],
+                           "blocked_until": "", "wait_minutes": 15})
+    cache = toggl_api.refresh(force=True, now=datetime.datetime(2026, 12, 9, 19, 0, 0))
+    check("project names are cached", cache["projects"].get("7") == "GradeOS",
+          str(cache.get("projects")))
+    named = toggl_api.summarise(cache["entries"], today=datetime.date(2026, 12, 9),
+                                project_names=cache["projects"])
+    check("the top project uses the real name", named["top_project"][0][0] == "GradeOS",
+          str(named["top_project"]))
+    check("the export carries the project name",
+          "GradeOS" in toggl_api.to_csv(cache["entries"], cache["projects"]))
     toggl_api._request = real_request
     toggl_api.clear_token()
     toggl_api.write_cache({"fetched_at": "", "entries": [], "blocked_until": "",

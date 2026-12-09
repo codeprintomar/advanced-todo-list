@@ -288,7 +288,7 @@ class TogglPage(QtWidgets.QWidget):
         entries = toggl_api.filter_entries(cache.get("entries") or [],
                                            self.start_date.isoformat(),
                                            self.end_date.isoformat())
-        report = toggl_api.summarise(entries)
+        report = toggl_api.summarise(entries, project_names=cache.get("projects") or {})
 
         self.today_value.setText(toggl_api.humanise(report["today"]))
         self.week_value.setText(toggl_api.humanise(report["week"]))
@@ -438,7 +438,7 @@ class TogglPage(QtWidgets.QWidget):
             path += ".csv"
         try:
             with open(path, "w", encoding="utf-8-sig", newline="") as handle:
-                handle.write(toggl_api.to_csv(entries))
+                handle.write(toggl_api.to_csv(entries, cache.get("projects") or {}))
         except OSError as error:
             self._notice(palette["amber"], tr("toggl_export_failed", detail=str(error)))
             return
