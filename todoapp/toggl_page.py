@@ -418,20 +418,65 @@ class TogglPage(QtWidgets.QWidget):
 
     # ---- export ----------------------------------------------------------
     def export(self):
+        """A small menu: the entries as a spreadsheet, or the page as a report."""
         palette = theme.palette(self.theme_name)
+        menu = QtWidgets.QMenu(self)
+        menu.setLayoutDirection(self.layoutDirection())
+        csv_action = menu.addAction(tr("toggl_export_csv"))
+        pdf_action = menu.addAction(tr("toggl_export_pdf"))
+        chosen = menu.exec_(self.export_btn.mapToGlobal(self.export_btn.rect().bottomLeft()))
+        if chosen is csv_action:
+            self.export_csv()
+        elif chosen is pdf_action:
+            self.export_pdf()
+
+    def _range_entries(self):
         cache = toggl_api.read_cache()
         entries = toggl_api.filter_entries(cache.get("entries") or [],
                                            self.start_date.isoformat(),
                                            self.end_date.isoformat())
+        return cache, entries
+
+    def export_pdf(self):
+        palette = theme.palette(self.theme_name)
+        cache, entries = self._range_entries()
+        if not entries:
+            self._notice(palette["amber"], tr("toggl_empty"))
+            return
+        from . import export
+        report = toggl_api.summarise(entries, project_names=cache.get("projects") or {})
+        suggested = "toggl-%s-to-%s.pdf" % (self.start_date.isoformat(),
+                                            self.end_date.isoformat())
+        path = self._ask_path(suggested, "PDF (*.pdf)")
+        if not path:
+            return
+        if not path.lower().endswith(".pdf"):
+            path += ".pdf"
+        try:
+            export.toggl_pdf(path, report, self.start_date.isoformat(),
+                             self.end_date.isoformat(),
+                             project_names=cache.get("projects") or {})
+        except Exception as error:
+            self._notice(palette["amber"], tr("toggl_export_failed", detail=str(error)))
+            return
+        self._notice(palette["green"], tr("toggl_export_done", path=path))
+
+    def _ask_path(self, suggested, file_filter):
+        folder = QtCore.QStandardPaths.writableLocation(
+            QtCore.QStandardPaths.DocumentsLocation) or os.path.expanduser("~")
+        path, _filter = QtWidgets.QFileDialog.getSaveFileName(
+            self, tr("toggl_export"), os.path.join(folder, suggested), file_filter)
+        return path
+
+    def export_csv(self):
+        palette = theme.palette(self.theme_name)
+        cache, entries = self._range_entries()
         if not entries:
             self._notice(palette["amber"], tr("toggl_empty"))
             return
         suggested = "toggl-%s-to-%s.csv" % (self.start_date.isoformat(),
                                             self.end_date.isoformat())
-        folder = QtCore.QStandardPaths.writableLocation(
-            QtCore.QStandardPaths.DocumentsLocation) or os.path.expanduser("~")
-        path, _filter = QtWidgets.QFileDialog.getSaveFileName(
-            self, tr("toggl_export"), os.path.join(folder, suggested), "CSV (*.csv)")
+        path = self._ask_path(suggested, "CSV (*.csv)")
         if not path:
             return
         if not path.lower().endswith(".csv"):

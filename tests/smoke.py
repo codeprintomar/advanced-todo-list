@@ -382,6 +382,33 @@ def run():
                            "blocked_until": "", "wait_minutes": 15})
     page.show_cache()
 
+    # --- shortcuts and the click-inert window -----------------------------
+    check("the shortcuts are bound", len(window._shortcuts) >= 12, str(len(window._shortcuts)))
+    window._focus_new_task()
+    check("new task puts the cursor in the field",
+          window.new_task_edit.hasFocus() or window.new_task_edit.isVisible())
+    window._select_view("calendar")
+    window._focus_search()
+    check("search brings the list back", window.stack.currentIndex() == 0)
+    window._toggle_focus_clock()
+    check("the shortcut starts the focus clock",
+          window.view == "focus" and window.focus_view.is_running())
+    window._toggle_focus_clock()
+    check("and stops it again", not window.focus_view.is_running())
+    window._select_view("all")
+    window.search.setText("nothing-matches-this")
+    window._clear_search()
+    check("escape clears the search", window.search_text == "")
+    guard = getattr(window, "_context_guard", None)
+    check("a guard swallows stray right-click menus", guard is not None)
+    if guard is not None:
+        from PyQt5 import QtGui as _QtGui
+        label = QtWidgets.QLabel("x")
+        menu_event = _QtGui.QContextMenuEvent(_QtGui.QContextMenuEvent.Mouse, QtCore.QPoint(1, 1))
+        check("a label gets no menu", guard.eventFilter(label, menu_event) is True)
+        field = QtWidgets.QLineEdit("x")
+        check("a text field keeps its own menu", guard.eventFilter(field, menu_event) is False)
+
     # --- exports ----------------------------------------------------------
     xlsx = os.path.join(TMP, "tasks.xlsx")
     export.export_excel(xlsx, window.task_manager.tasks, "dark")

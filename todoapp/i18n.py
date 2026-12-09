@@ -250,6 +250,10 @@ STRINGS = {
     "pdf_title": ("Task report", "تقرير المهام"),
     "pdf_for": ("Tasks for {name}", "مهام {name}"),
     "pdf_generated": ("Generated {when}", "اتولّد في {when}"),
+    "pdf_page": ("Page {index} of {total}", "صفحة {index} من {total}"),
+    "toggl_range_line": ("From {start} to {end}", "من {start} إلى {end}"),
+    "toggl_export_csv": ("Export as CSV", "تصدير CSV"),
+    "toggl_export_pdf": ("Export as PDF", "تصدير PDF"),
     # ---- toggl
     "toggl": ("Toggl Track", "Toggl Track"),
     "toggl_open": ("Open Toggl Track", "افتح Toggl Track"),

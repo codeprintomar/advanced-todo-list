@@ -84,7 +84,7 @@ def export_excel(path, tasks, theme_name="dark"):
 # --------------------------------------------------------------------------
 # PDF
 # --------------------------------------------------------------------------
-def _pdf_html(tasks, username, theme_name):
+def _pdf_parts(tasks, username, theme_name="dark"):
     """A print-friendly page: dark ink on white, whatever the app theme is."""
     ink = "#0B1630"
     mute = "#4A5878"
@@ -139,63 +139,32 @@ def _pdf_html(tasks, username, theme_name):
         )
 
     generated = locale.toString(QtCore.QDateTime.currentDateTime(), "d MMM yyyy, hh:mm")
-    return """
-<html><head><style>
-body { color: %(ink)s; font-family: '%(font)s'; }
-h1 { font-size: 21pt; margin: 0 0 6px 0; color: %(ink)s; }
-.meta { color: %(mute)s; font-size: 9.5pt; margin: 1px 0; }
-.bar { background: %(blue)s; height: 3px; }
-table { width: 100%%; border-collapse: collapse; margin-top: 16px; }
-th { text-align: left; font-size: 8.5pt; color: %(mute)s; padding: 7px 6px;
-     border-bottom: 1.5px solid %(blue)s; }
-td { font-size: 10pt; padding: 8px 6px; border-bottom: 0.5px solid %(line)s; }
-</style></head><body>
+    prefix = """
+<html><head>%(style)s</head><body>
 <h1>%(title)s</h1>
 <div class="meta">%(for_user)s</div>
 <div class="meta">%(summary)s</div>
 <div class="meta">%(generated)s</div>
-<table>
-<tr><th>%(col_task)s</th><th>%(col_status)s</th><th>%(col_due)s</th>
-<th>%(col_category)s</th><th>%(col_importance)s</th><th>%(col_reminders)s</th></tr>
-%(rows)s
-</table>
-</body></html>
 """ % {
-        "ink": ink,
-        "mute": mute,
-        "blue": "#0A6CFF",
-        "line": "#E2E8F5",
-        "font": theme.font_family(i18n.language),
+        "style": _page_style(),
         "title": html.escape(tr("pdf_title")),
         "for_user": html.escape(tr("pdf_for", name=username)),
         "summary": html.escape(tr("progress", done=done, total=len(tasks))),
         "generated": html.escape(tr("pdf_generated", when=generated)),
-        "col_task": html.escape(tr("col_task")),
-        "col_status": html.escape(tr("col_status")),
-        "col_due": html.escape(tr("col_due")),
-        "col_importance": html.escape(tr("col_importance")),
-        "col_category": html.escape(tr("col_category")),
-        "col_reminders": html.escape(tr("col_reminders")),
-        "rows": "".join(rows) or '<tr><td colspan="6">-</td></tr>',
     }
+    head = ('<tr><th width="32%%">%s</th><th width="8%%">%s</th><th width="12%%">%s</th>'
+            '<th width="14%%">%s</th><th width="12%%">%s</th><th width="22%%">%s</th></tr>'
+            % (html.escape(tr("col_task")), html.escape(tr("col_status")),
+               html.escape(tr("col_due")), html.escape(tr("col_category")),
+               html.escape(tr("col_importance")), html.escape(tr("col_reminders"))))
+    suffix = "</body></html>"
+    return prefix, head, rows, suffix
 
 
-def export_pdf(path, tasks, username, theme_name="dark"):
-    writer = QtGui.QPdfWriter(path)
-    writer.setPageSize(QtGui.QPagedPaintDevice.A4)
-    writer.setResolution(150)
-    writer.setPageMargins(QtCore.QMarginsF(18, 18, 18, 18), QtGui.QPageLayout.Millimeter)
-
-    document = QtGui.QTextDocument()
-    font = QtGui.QFont(theme.font_family(i18n.language))
-    font.setPointSize(10)
-    document.setDefaultFont(font)
-    if i18n.is_rtl:
-        document.setDefaultTextOption(_rtl_option())
-    document.setHtml(_pdf_html(tasks, username, theme_name))
-    document.setPageSize(QtCore.QSizeF(writer.width(), writer.height()))
-    document.print_(writer)
-    return path
+def _pdf_html(tasks, username, theme_name="dark"):
+    """Kept for callers that want the whole report as one string."""
+    prefix, head, rows, suffix = _pdf_parts(tasks, username)
+    return prefix + "<table>" + head + "".join(rows) + "</table>" + suffix
 
 
 def _rtl_option():
@@ -203,3 +172,213 @@ def _rtl_option():
     option.setTextDirection(QtCore.Qt.RightToLeft)
     option.setAlignment(QtCore.Qt.AlignRight)
     return option
+
+
+def _page_style():
+    return """
+body { color: #0B1630; font-family: '%s'; }
+h1 { font-size: 20pt; margin: 0 0 4px 0; color: #0B1630; }
+h2 { font-size: 11pt; margin: 18px 0 6px 0; color: #0B1630; }
+.meta { color: #4A5878; font-size: 9pt; margin: 1px 0; }
+.muted { color: #7E8BA6; font-size: 9pt; }
+table { width: 100%%; border-collapse: collapse; margin-top: 10px; }
+th { text-align: left; font-size: 8.5pt; color: #4A5878; padding: 6px 6px;
+     border-bottom: 1.5px solid #0A6CFF; }
+td { font-size: 9.5pt; padding: 7px 6px; border-bottom: 0.5px solid #E2E8F5;
+     vertical-align: top; }
+tr { page-break-inside: avoid; }
+td.n { text-align: right; white-space: nowrap; }
+""" % theme.font_family(i18n.language)
+
+
+def _document(html_text, width, height):
+    document = QtGui.QTextDocument()
+    font = QtGui.QFont(theme.font_family(i18n.language))
+    font.setPointSize(10)
+    document.setDefaultFont(font)
+    document.setDocumentMargin(0)
+    if i18n.is_rtl:
+        document.setDefaultTextOption(_rtl_option())
+    document.setPageSize(QtCore.QSizeF(width, height))
+    document.setHtml(html_text)
+    return document
+
+
+def _fits(html_text, width, height):
+    return _document(html_text, width, height).size().height() <= height
+
+
+def paginate(prefix, head, rows, suffix, width, height):
+    """Split a long table into pages that each fit, so no row is cut in two."""
+    if not rows:
+        return [prefix + "<table>" + head + "</table>" + suffix]
+    pages = []
+    remaining = list(rows)
+    first = True
+    while remaining:
+        opening = prefix if first else ""
+        chunk = []
+        # grow the chunk while the page still fits
+        for row in remaining:
+            trial = opening + "<table>" + head + "".join(chunk + [row]) + "</table>" + suffix
+            if chunk and not _fits(trial, width, height):
+                break
+            chunk.append(row)
+        if not chunk:                       # a single row taller than a page
+            chunk = [remaining[0]]
+        pages.append(opening + "<table>" + head + "".join(chunk) + "</table>" + suffix)
+        remaining = remaining[len(chunk):]
+        first = False
+    return pages
+
+
+def render_pdf(path, pages_html, footer_note=""):
+    """Write one PDF page per piece of HTML, with a footer and a page number."""
+    if isinstance(pages_html, str):
+        pages_html = [pages_html]
+    writer = QtGui.QPdfWriter(path)
+    writer.setPageSize(QtGui.QPagedPaintDevice.A4)
+    writer.setResolution(150)
+    writer.setPageMargins(QtCore.QMarginsF(16, 14, 16, 14), QtGui.QPageLayout.Millimeter)
+
+    page_width = float(writer.width())
+    page_height = float(writer.height())
+    footer_height = 34.0
+    body_height = page_height - footer_height
+    total = len(pages_html)
+
+    footer_font = QtGui.QFont(theme.font_family(i18n.language))
+    footer_font.setPointSize(8)
+    painter = QtGui.QPainter()
+    painter.begin(writer)
+    for index, html_text in enumerate(pages_html):
+        if index:
+            writer.newPage()
+        document = _document(html_text, page_width, body_height)
+        document.drawContents(painter, QtCore.QRectF(0.0, 0.0, page_width, body_height))
+
+        painter.setFont(footer_font)
+        painter.setPen(QtGui.QColor("#7E8BA6"))
+        footer_rect = QtCore.QRectF(0.0, body_height + 8.0, page_width, footer_height - 8.0)
+        align = (QtCore.Qt.AlignLeft if i18n.is_rtl else QtCore.Qt.AlignRight)
+        painter.drawText(footer_rect, QtCore.Qt.AlignVCenter | QtCore.Qt.AlignHCenter,
+                         tr("pdf_page", index=index + 1, total=total))
+        if footer_note:
+            painter.drawText(footer_rect, QtCore.Qt.AlignVCenter | align, footer_note)
+    painter.end()
+    return path
+
+
+def export_pdf(path, tasks, username, theme_name="dark"):
+    prefix, head, rows, suffix = _pdf_parts(tasks, username)
+    writer_width, writer_height = _page_size()
+    pages = paginate(prefix, head, rows, suffix, writer_width, writer_height)
+    return render_pdf(path, pages, footer_note=username)
+
+
+def _page_size():
+    writer = QtGui.QPdfWriter(QtCore.QBuffer())
+    writer.setPageSize(QtGui.QPagedPaintDevice.A4)
+    writer.setResolution(150)
+    writer.setPageMargins(QtCore.QMarginsF(16, 14, 16, 14), QtGui.QPageLayout.Millimeter)
+    return float(writer.width()), float(writer.height()) - 34.0
+
+
+def toggl_pdf(path, report, start, end, project_names=None, username=""):
+    """The Toggl page as a printable report."""
+    locale = QtCore.QLocale("ar" if i18n.is_rtl else "en")
+    generated = locale.toString(QtCore.QDateTime.currentDateTime(), "d MMM yyyy, hh:mm")
+
+    def day_label(value):
+        try:
+            parsed = datetime.date.fromisoformat(str(value)[:10])
+        except ValueError:
+            return str(value)
+        return locale.toString(QtCore.QDate(parsed.year, parsed.month, parsed.day),
+                               "d MMM yyyy")
+
+    def hours(seconds):
+        from . import toggl_api
+        return toggl_api.humanise(seconds)
+
+    def table(title, pairs, empty_text):
+        rows = []
+        for name, seconds in pairs[:40]:
+            rows.append('<tr><td>%s</td><td class="n">%s</td></tr>'
+                        % (html.escape(str(name)), html.escape(hours(seconds))))
+        body = "".join(rows) or '<tr><td colspan="2" class="muted">%s</td></tr>' \
+            % html.escape(empty_text)
+        return ('<h2>%s</h2><table><tr><th>%s</th><th class="n">%s</th></tr>%s</table>'
+                % (html.escape(title), html.escape(tr("col_task")),
+                   html.escape(tr("toggl_week")).replace(tr("toggl_week"), ""), body))
+
+    top_project = report["top_project"][0] if report["top_project"] else None
+    top_subject = report["top_task"][0] if report["top_task"] else None
+    hour = report["busiest_hour"]
+    share = int(round(report["weekend_seconds"] * 100.0 / report["total"])) \
+        if report["total"] else 0
+
+    insights = [
+        (tr("toggl_busiest_day"), day_label(report["busiest_day"][0])
+         if report["busiest_day"][0] else "-"),
+        (tr("toggl_busiest_hour"), tr("toggl_at", hour=hour[0]) if hour else "-"),
+        (tr("toggl_active_days"), str(report["active_days"])),
+        (tr("toggl_avg_session"), hours(report["average_session"])),
+        (tr("toggl_longest"), hours(report["longest_session"])),
+        (tr("toggl_weekend"), "%d%%" % share),
+    ]
+    insight_rows = "".join(
+        '<tr><td class="muted">%s</td><td class="n">%s</td></tr>'
+        % (html.escape(name), html.escape(value)) for name, value in insights)
+
+    body = """
+<html><head>%(style)s</head><body>
+<h1>%(title)s</h1>
+<div class="meta">%(range)s</div>
+<div class="meta">%(generated)s</div>
+<h2>%(totals)s</h2>
+<table>
+<tr><th>%(today)s</th><th>%(week)s</th><th>%(in_range)s</th></tr>
+<tr><td>%(today_v)s</td><td>%(week_v)s</td><td>%(range_v)s</td></tr>
+</table>
+<h2>%(leaders)s</h2>
+<table>
+<tr><th>%(top_project)s</th><th>%(top_subject)s</th></tr>
+<tr><td>%(project_v)s</td><td>%(subject_v)s</td></tr>
+</table>
+<h2>%(insights)s</h2>
+<table>%(insight_rows)s</table>
+%(by_day)s
+%(by_task)s
+</body></html>
+""" % {
+        "style": _page_style(),
+        "title": html.escape(tr("nav_toggl")),
+        "range": html.escape(tr("toggl_range_line", start=day_label(start),
+                                end=day_label(end))),
+        "generated": html.escape(tr("pdf_generated", when=generated)),
+        "totals": html.escape(tr("toggl_insights")),
+        "today": html.escape(tr("nav_today")),
+        "week": html.escape(tr("toggl_week")),
+        "in_range": html.escape(tr("toggl_in_range")),
+        "today_v": html.escape(hours(report["today"])),
+        "week_v": html.escape(hours(report["week"])),
+        "range_v": html.escape(hours(report["total"])),
+        "leaders": html.escape(tr("toggl_top_project") + " · " + tr("toggl_top_subject")),
+        "top_project": html.escape(tr("toggl_top_project")),
+        "top_subject": html.escape(tr("toggl_top_subject")),
+        "project_v": html.escape(top_project[0] + " — " + hours(top_project[1]))
+        if top_project else html.escape(tr("toggl_no_project")),
+        "subject_v": html.escape((top_subject[0] or tr("toggl_no_description"))
+                                 + " — " + hours(top_subject[1]))
+        if top_subject else html.escape(tr("toggl_no_subject")),
+        "insights": html.escape(tr("toggl_insights")),
+        "insight_rows": insight_rows,
+        "by_day": table(tr("toggl_by_day"),
+                        [(day_label(day), seconds) for day, seconds in report["by_day"]],
+                        tr("toggl_empty")),
+        "by_task": table(tr("toggl_by_task"),
+                         [(name or tr("toggl_no_description"), seconds)
+                          for name, seconds in report["by_task"]], tr("toggl_empty")),
+    }
+    return render_pdf(path, body, footer_note=username)

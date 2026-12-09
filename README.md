@@ -58,6 +58,19 @@ ships its own icons and fonts and never calls out to the internet while it runs.
   the CodePrint palette, in English or Arabic, one at a time, with the whole
   window switching direction.
 
+## Keyboard
+
+| Key | What it does |
+| --- | --- |
+| `Ctrl+N` | New task: puts the cursor in the box at the bottom |
+| `Ctrl+F` | Search |
+| `Ctrl+1` … `Ctrl+8` | All tasks, Calendar, Progress, Focus, Toggl time, Today, Upcoming, Completed |
+| `Ctrl+Shift+F` | Start or stop the focus clock |
+| `F5` | Refresh the page (pulls from Toggl when you are on that page) |
+| `Ctrl+E` | Export menu |
+| `Ctrl+,` | Settings |
+| `Esc` | Clear the search |
+
 ## Run from source
 
 Python 3.9 or newer (the Windows build uses 3.11).

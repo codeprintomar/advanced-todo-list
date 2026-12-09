@@ -250,6 +250,8 @@ QSpinBox::down-button {
     margin: 0 4px 5px 0;
 }
 QSpinBox::up-arrow { image: url($chevron_up_path); width: 11px; height: 11px; }
+QPushButton:focus, QWidget:focus, QLabel:focus { outline: none; }
+QPushButton:focus { border-color: $line2; }
 QSpinBox::down-arrow { image: url($chevron_path); width: 11px; height: 11px; }
 QComboBox QAbstractItemView {
     background: $card;

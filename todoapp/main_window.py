@@ -15,6 +15,17 @@ from .widgets import (Avatar, CalendarView, ChipBar, EmptyState, FocusView, Icon
 VIEWS = ("all", "calendar", "stats", "today", "upcoming", "done", "category")
 
 
+class _ContextGuard(QtCore.QObject):
+    """Swallows right-click menus everywhere except inside a text field."""
+
+    KEEP = (QtWidgets.QLineEdit, QtWidgets.QTextEdit, QtWidgets.QPlainTextEdit)
+
+    def eventFilter(self, watched, event):
+        if event.type() == QtCore.QEvent.ContextMenu and not isinstance(watched, self.KEEP):
+            return True
+        return False
+
+
 class MainWindow(QtWidgets.QMainWindow):
     reminder_interval_ms = 20 * 1000
 
@@ -362,7 +373,103 @@ class MainWindow(QtWidgets.QMainWindow):
         composer_layout.addWidget(self.add_btn)
         self.composer = composer
         box.addWidget(composer)
+        self._install_shortcuts()
+        self._make_inert(self)
         return body
+
+    # ------------------------------------------------------- shortcuts, motion
+    def _install_shortcuts(self):
+        """Keys for the things a person does all day."""
+        bindings = (
+            ("Ctrl+N", self._focus_new_task),
+            ("Ctrl+F", self._focus_search),
+            ("Ctrl+1", lambda: self._select_view("all")),
+            ("Ctrl+2", lambda: self._select_view("calendar")),
+            ("Ctrl+3", lambda: self._select_view("stats")),
+            ("Ctrl+4", lambda: self._select_view("focus")),
+            ("Ctrl+5", lambda: self._select_view("toggl")),
+            ("Ctrl+6", lambda: self._select_view("today")),
+            ("Ctrl+7", lambda: self._select_view("upcoming")),
+            ("Ctrl+8", lambda: self._select_view("done")),
+            ("Ctrl+Shift+F", self._toggle_focus_clock),
+            ("F5", self._refresh_now),
+            ("Ctrl+E", self._show_export_menu),
+            ("Ctrl+,", self._open_settings),
+            ("Esc", self._clear_search),
+        )
+        self._shortcuts = []
+        for sequence, handler in bindings:
+            shortcut = QtWidgets.QShortcut(QtGui.QKeySequence(sequence), self)
+            shortcut.setContext(QtCore.Qt.WindowShortcut)
+            shortcut.activated.connect(handler)
+            self._shortcuts.append(shortcut)
+
+    def _focus_new_task(self):
+        if self.stack.currentIndex() != 0:
+            self._select_view("all")
+        self.new_task_edit.setFocus()
+        self.new_task_edit.selectAll()
+
+    def _focus_search(self):
+        if self.stack.currentIndex() != 0:
+            self._select_view("all")
+        self.search.setFocus()
+        self.search.selectAll()
+
+    def _clear_search(self):
+        if self.search_text:
+            self.search.clear()
+            self.search.clearFocus()
+
+    def _toggle_focus_clock(self):
+        if self.view != "focus":
+            self._select_view("focus")
+        if self.focus_view.is_running():
+            self.focus_view.stop()
+        else:
+            self.focus_view.start()
+
+    def _refresh_now(self):
+        if self.view == "toggl":
+            self.toggl_page.refresh()
+        else:
+            self._refresh()
+
+    def _make_inert(self, root):
+        """Nothing that is not a real control reacts to a click."""
+        """Nothing that is not a real control reacts to a click."""
+        inputs = (QtWidgets.QLineEdit, QtWidgets.QTextEdit, QtWidgets.QPlainTextEdit,
+                  QtWidgets.QSpinBox, QtWidgets.QComboBox, QtWidgets.QDateEdit,
+                  QtWidgets.QTimeEdit)
+        for widget in root.findChildren(QtWidgets.QWidget):
+            if isinstance(widget, inputs):
+                continue
+            widget.setContextMenuPolicy(QtCore.Qt.NoContextMenu)
+        for edit in root.findChildren(QtWidgets.QLineEdit):
+            edit.setDragEnabled(False)
+        if getattr(self, "_context_guard", None) is None:
+            guard = _ContextGuard(self)
+            QtWidgets.QApplication.instance().installEventFilter(guard)
+            self._context_guard = guard
+
+    def _fade_in(self, widget):
+        """A short fade when the page changes, never while typing."""
+        effect = QtWidgets.QGraphicsOpacityEffect(widget)
+        widget.setGraphicsEffect(effect)
+        animation = QtCore.QPropertyAnimation(effect, b"opacity", self)
+        animation.setDuration(150)
+        animation.setStartValue(0.0)
+        animation.setEndValue(1.0)
+        animation.setEasingCurve(QtCore.QEasingCurve.OutCubic)
+        animation.finished.connect(lambda: self._drop_effect(widget))
+        self._fade = animation
+        animation.start(QtCore.QAbstractAnimation.DeleteWhenStopped)
+
+    def _drop_effect(self, widget):
+        try:
+            widget.setGraphicsEffect(None)
+        except RuntimeError:
+            pass
 
     # ------------------------------------------------------------- helpers
     def snapshot(self):
@@ -574,7 +681,9 @@ class MainWindow(QtWidgets.QMainWindow):
             self.stats_view.set_stats(self.task_manager.stats(
                 goal=self.settings.get("daily_goal", 5)))
             return
-        self.stack.setCurrentIndex(0)
+        if self.stack.currentIndex() != 0:
+            self.stack.setCurrentIndex(0)
+            self._fade_in(self.scroll)
 
         while self.list_layout.count() > 1:
             item = self.list_layout.takeAt(0)
