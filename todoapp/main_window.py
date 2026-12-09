@@ -4,7 +4,7 @@ import os
 
 from PyQt5 import QtCore, QtGui, QtWidgets
 
-from . import config, dialogs, export, icons, theme, toggl
+from . import config, dialogs, export, icons, quickadd, theme, toggl
 from .i18n import category_label, i18n, tr
 from .storage import Task, TaskManager
 from .widgets import (Avatar, CalendarView, EmptyState, IconButton, ProgressRow,
@@ -513,16 +513,45 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         level = int(self.importance_combo.currentData() or 0)
         category = self.category_combo.currentData() or "General"
-        due = self.pending_due
+        names = self.task_manager.category_names()
+        aliases = {}
+        for name in names:
+            aliases[name.lower()] = name
+            aliases[category_label(name).lower()] = name
+        parsed = quickadd.parse(text, categories=names, aliases=aliases)
+        if parsed["category"]:
+            category = parsed["category"]
+        due = parsed["due"]
+        if due is None:
+            due = self.pending_due
         if due is None and self.view == "calendar":
             due = self.cal_selected
-        self.task_manager.add(Task(text, checked=False, importance=level, category=category,
-                                   due=due.isoformat() if due else None))
+        task = Task(parsed["title"] or text, checked=False, importance=level,
+                    category=category, due=due.isoformat() if due else None,
+                    star=parsed["star"], repeat=parsed["repeat"])
+        if due is not None and parsed["time"] is not None:
+            when = datetime.datetime.combine(due, datetime.time()) + datetime.timedelta(
+                minutes=parsed["time"])
+            task.reminders = [when.strftime("%Y-%m-%d %H:%M:%S")]
+        self.task_manager.add(task)
         self.pending_due = None
         self.new_task_edit.clear()
         self.importance_combo.setCurrentIndex(0)
         self._refresh()
-        self.toast.show_message(tr("task_added"), self.theme_name)
+        self.toast.show_message(self._added_message(task), self.theme_name)
+
+    def _added_message(self, task):
+        """Say what the quick add understood, so a wrong guess is easy to spot."""
+        bits = [tr("task_added")]
+        due = task.due_date()
+        if due is not None:
+            bits.append(due.strftime("%d/%m"))
+        next_reminder = task.next_reminder()
+        if next_reminder is not None:
+            bits.append(next_reminder.strftime("%H:%M"))
+        if task.repeat:
+            bits.append(tr("repeat_" + task.repeat.get("freq", "day")))
+        return "  ·  ".join(bits)
 
     def _on_task_toggled(self, task_id, checked):
         self.task_manager.set_checked(task_id, checked)

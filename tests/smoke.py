@@ -138,9 +138,33 @@ def run():
     check("unticking a step reopens it", not window.task_manager.by_id(target.id).checked)
     dialog.close()
 
+    # --- quick add --------------------------------------------------------
+    window.task_manager.add_category("Work")
+    window.new_task_edit.setText("call the printer tomorrow at 5pm #work")
+    window._add_task()
+    quick = window.task_manager.tasks[-1]
+    tomorrow = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+    check("quick add reads the date", quick.due == tomorrow, str(quick.due))
+    check("quick add reads the time into a reminder",
+          bool(quick.reminders) and quick.reminders[0].endswith("17:00:00"),
+          str(quick.reminders))
+    check("quick add reads the category", quick.category == "Work", quick.category)
+    check("quick add keeps the title clean", quick.text == "call the printer", quick.text)
+
+    window.new_task_edit.setText("pay the rent every month")
+    window._add_task()
+    check("quick add reads the repeat",
+          (window.task_manager.tasks[-1].repeat or {}).get("freq") == "month")
+
+    window.new_task_edit.setText("Tagged but no category #nowhere")
+    window._add_task()
+    check("an unmatched tag stays in the title",
+          window.task_manager.tasks[-1].text == "Tagged but no category #nowhere",
+          window.task_manager.tasks[-1].text)
+
     # persistence round-trip
     reloaded = storage.TaskManager("tester")
-    check("tasks survive reload", len(reloaded.tasks) == 2)
+    check("tasks survive reload", len(reloaded.tasks) == 5, str(len(reloaded.tasks)))
     check("ids survive reload", reloaded.tasks[0].id == task.id)
 
     # --- exports ----------------------------------------------------------
