@@ -155,11 +155,12 @@ class UserManager:
 
 class Task:
     __slots__ = ("id", "text", "checked", "importance", "category", "reminders",
-                 "due", "created_at", "completed_at")
+                 "due", "notes", "star", "subs", "repeat",
+                 "created_at", "completed_at")
 
     def __init__(self, text, checked=False, importance=0, category="General",
                  reminders=None, id=None, created_at=None, completed_at=None,
-                 due=None):
+                 due=None, notes="", star=False, subs=None, repeat=None):
         self.id = id or uuid.uuid4().hex[:12]
         self.text = text
         self.checked = bool(checked)
@@ -167,6 +168,10 @@ class Task:
         self.category = category or "General"
         self.reminders = list(reminders or [])
         self.due = due or None
+        self.notes = notes or ""
+        self.star = bool(star)
+        self.subs = list(subs or [])
+        self.repeat = repeat or None
         self.created_at = created_at or datetime.datetime.now().isoformat(timespec="seconds")
         self.completed_at = completed_at
 
@@ -179,6 +184,10 @@ class Task:
             "category": self.category,
             "reminders": self.reminders,
             "due": self.due,
+            "notes": self.notes,
+            "star": self.star,
+            "subs": self.subs,
+            "repeat": self.repeat,
             "created_at": self.created_at,
             "completed_at": self.completed_at,
         }
@@ -196,7 +205,16 @@ class Task:
             data.get("created_at"),
             data.get("completed_at"),
             data.get("due"),
+            data.get("notes", ""),
+            data.get("star", False),
+            data.get("subs", []),
+            data.get("repeat"),
         )
+
+    def sub_progress(self):
+        steps = [s for s in (self.subs or []) if (s or {}).get("title")]
+        done = sum(1 for s in steps if s.get("done"))
+        return done, len(steps)
 
     def due_date(self):
         """The day this task belongs to: its own due date, else its first reminder."""
@@ -289,6 +307,33 @@ class TaskManager:
         task.completed_at = (
             datetime.datetime.now().isoformat(timespec="seconds") if checked else None
         )
+        self.save()
+
+    def apply_details(self, task_id, values):
+        """Everything the details dialog can change, written in one save."""
+        task = self.by_id(task_id)
+        if not task:
+            return
+        for field in ("text", "notes", "category", "importance", "star", "due",
+                      "subs", "repeat", "reminders"):
+            if field in values:
+                setattr(task, field, values[field])
+        self.save()
+
+    def toggle_sub(self, task_id, index):
+        """Ticking the last step ticks the task, the way the phone app does."""
+        task = self.by_id(task_id)
+        if not task or not (0 <= index < len(task.subs or [])):
+            return
+        step = task.subs[index]
+        step["done"] = not step.get("done")
+        done, total = task.sub_progress()
+        if total and done == total and not task.checked:
+            task.checked = True
+            task.completed_at = datetime.datetime.now().isoformat(timespec="seconds")
+        elif total and done < total and task.checked:
+            task.checked = False
+            task.completed_at = None
         self.save()
 
     def set_due(self, task_id, day):

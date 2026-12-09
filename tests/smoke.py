@@ -102,6 +102,42 @@ def run():
     check("category view is empty", window._visible_tasks() == [])
     window._select_view("all")
 
+    # --- calendar ---------------------------------------------------------
+    window._select_view("calendar")
+    check("calendar view is shown", window.stack.currentIndex() == 1)
+    window.cal_selected = datetime.date(2026, 12, 24)
+    window._refresh()
+    check("calendar keeps the chosen day",
+          window.calendar.selected == datetime.date(2026, 12, 24))
+    window._select_view("all")
+    check("task list comes back", window.stack.currentIndex() == 0)
+
+    # --- task details -----------------------------------------------------
+    from PyQt5 import QtCore
+    from todoapp.dialogs import TaskDetailsDialog
+    target = window.task_manager.tasks[0]
+    dialog = TaskDetailsDialog(target, window, window.theme_name,
+                               categories=window.task_manager.category_names())
+    dialog.title_edit.setText("Renamed by details")
+    dialog.notes_edit.setPlainText("A note")
+    dialog.star_check.setChecked(True)
+    dialog.repeat_combo.setCurrentIndex(dialog.repeat_combo.findData("week"))
+    dialog.due_edit.setDate(QtCore.QDate(2026, 12, 31))
+    dialog._add_step_row("First step", False)
+    window.task_manager.apply_details(target.id, dialog.values())
+    saved = window.task_manager.by_id(target.id)
+    check("details save the title and notes",
+          saved.text == "Renamed by details" and saved.notes == "A note")
+    check("details save the star", saved.star is True)
+    check("details save the repeat rule", (saved.repeat or {}).get("freq") == "week")
+    check("details save the due date", saved.due == "2026-12-31")
+    check("details save a step", saved.sub_progress() == (0, 1))
+    window.task_manager.toggle_sub(target.id, 0)
+    check("the last step ticks the task", window.task_manager.by_id(target.id).checked)
+    window.task_manager.toggle_sub(target.id, 0)
+    check("unticking a step reopens it", not window.task_manager.by_id(target.id).checked)
+    dialog.close()
+
     # persistence round-trip
     reloaded = storage.TaskManager("tester")
     check("tasks survive reload", len(reloaded.tasks) == 2)

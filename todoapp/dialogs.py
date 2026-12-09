@@ -6,8 +6,8 @@ import subprocess
 from PyQt5 import QtCore, QtGui, QtWidgets
 
 from . import config, icons, theme, toggl
-from .i18n import i18n, tr
-from .widgets import Avatar
+from .i18n import category_label, i18n, tr
+from .widgets import Avatar, IconButton
 
 
 class BaseDialog(QtWidgets.QDialog):
@@ -307,6 +307,239 @@ class SettingsDialog(BaseDialog):
             os.startfile(folder)  # noqa: S606 - opening our own folder
         else:
             subprocess.Popen(["xdg-open", folder])
+
+
+class TaskDetailsDialog(BaseDialog):
+    """Everything about one task: notes, steps, repeat and reminders."""
+
+    def __init__(self, task, parent=None, theme_name="dark", categories=None):
+        super().__init__(parent, theme_name, 540)
+        self.task = task
+        self.theme_name = theme_name
+        self.categories = list(categories or [task.category])
+        self._sub_rows = []
+        self._reminders = list(task.reminders or [])
+        self.setWindowTitle(tr("det_title"))
+
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.setContentsMargins(24, 22, 24, 18)
+        layout.setSpacing(12)
+        self.header(layout, tr("det_title"), tr("det_sub"), icon_name="layers")
+
+        self.title_edit = QtWidgets.QLineEdit(task.text)
+        self.title_edit.setPlaceholderText(tr("new_task_placeholder"))
+        layout.addWidget(self.title_edit)
+
+        self.notes_edit = QtWidgets.QPlainTextEdit(task.notes or "")
+        self.notes_edit.setPlaceholderText(tr("det_notes_ph"))
+        self.notes_edit.setFixedHeight(84)
+        layout.addWidget(self.notes_edit)
+
+        fields = QtWidgets.QHBoxLayout()
+        fields.setSpacing(10)
+        self.category_combo = QtWidgets.QComboBox()
+        for name in self.categories:
+            self.category_combo.addItem(category_label(name), name)
+        index = self.category_combo.findData(task.category)
+        if index >= 0:
+            self.category_combo.setCurrentIndex(index)
+        fields.addWidget(self.category_combo, 1)
+
+        self.importance_combo = QtWidgets.QComboBox()
+        for level in range(4):
+            self.importance_combo.addItem(tr("imp_%d" % level), level)
+        self.importance_combo.setCurrentIndex(max(0, min(3, int(task.importance or 0))))
+        fields.addWidget(self.importance_combo, 1)
+        layout.addLayout(fields)
+
+        row2 = QtWidgets.QHBoxLayout()
+        row2.setSpacing(10)
+        due_label = QtWidgets.QLabel(tr("det_due"))
+        due_label.setObjectName("FieldLabel")
+        row2.addWidget(due_label)
+        self.due_edit = QtWidgets.QDateEdit()
+        self.due_edit.setCalendarPopup(True)
+        self.due_edit.setDisplayFormat("dd/MM/yyyy")
+        self.due_edit.setMinimumDate(QtCore.QDate(2000, 1, 1))
+        self.due_edit.setSpecialValueText(tr("det_no_due"))
+        due = task.due_date()
+        if due is not None:
+            self.due_edit.setDate(QtCore.QDate(due.year, due.month, due.day))
+        else:
+            self.due_edit.setDate(QtCore.QDate(2000, 1, 1))
+        row2.addWidget(self.due_edit, 1)
+        self.star_check = QtWidgets.QCheckBox(tr("det_star"))
+        self.star_check.setObjectName("StepCheck")
+        self.star_check.setChecked(bool(task.star))
+        row2.addWidget(self.star_check, 1)
+        layout.addLayout(row2)
+
+        row3 = QtWidgets.QHBoxLayout()
+        row3.setSpacing(10)
+        repeat_label = QtWidgets.QLabel(tr("det_repeat"))
+        repeat_label.setObjectName("FieldLabel")
+        row3.addWidget(repeat_label)
+        self.repeat_combo = QtWidgets.QComboBox()
+        for key, label in ((None, tr("det_never")), ("day", tr("det_daily")),
+                           ("week", tr("det_weekly")), ("month", tr("det_monthly")),
+                           ("year", tr("det_yearly"))):
+            self.repeat_combo.addItem(label, key)
+        current = (task.repeat or {}).get("freq")
+        found = self.repeat_combo.findData(current)
+        self.repeat_combo.setCurrentIndex(found if found >= 0 else 0)
+        row3.addWidget(self.repeat_combo, 2)
+        row3.addWidget(QtWidgets.QLabel(tr("det_every")))
+        self.repeat_every = QtWidgets.QSpinBox()
+        self.repeat_every.setRange(1, 30)
+        self.repeat_every.setValue(int((task.repeat or {}).get("interval") or 1))
+        row3.addWidget(self.repeat_every, 1)
+        layout.addLayout(row3)
+
+        steps_label = QtWidgets.QLabel(tr("det_steps"))
+        steps_label.setObjectName("FieldLabel")
+        layout.addWidget(steps_label)
+        self.steps_box = QtWidgets.QVBoxLayout()
+        self.steps_box.setSpacing(6)
+        layout.addLayout(self.steps_box)
+        for step in (task.subs or []):
+            self._add_step_row(step.get("title", ""), step.get("done", False))
+        add_step = QtWidgets.QPushButton(tr("det_add_step"))
+        add_step.setObjectName("GhostButton")
+        add_step.setCursor(QtCore.Qt.PointingHandCursor)
+        add_step.clicked.connect(self._add_step)
+        step_row = QtWidgets.QHBoxLayout()
+        step_row.addWidget(add_step)
+        step_row.addStretch(1)
+        layout.addLayout(step_row)
+
+        rem_label = QtWidgets.QLabel(tr("det_reminders"))
+        rem_label.setObjectName("FieldLabel")
+        layout.addWidget(rem_label)
+        self.rem_box = QtWidgets.QVBoxLayout()
+        self.rem_box.setSpacing(4)
+        layout.addLayout(self.rem_box)
+        add_rem = QtWidgets.QPushButton(tr("det_add_reminder"))
+        add_rem.setObjectName("GhostButton")
+        add_rem.setCursor(QtCore.Qt.PointingHandCursor)
+        add_rem.clicked.connect(self._add_reminder)
+        rem_row = QtWidgets.QHBoxLayout()
+        rem_row.addWidget(add_rem)
+        rem_row.addStretch(1)
+        layout.addLayout(rem_row)
+
+        layout.addStretch(1)
+
+        footer = QtWidgets.QHBoxLayout()
+        footer.setSpacing(8)
+        cancel = QtWidgets.QPushButton(tr("cancel"))
+        cancel.setObjectName("GhostButton")
+        cancel.setCursor(QtCore.Qt.PointingHandCursor)
+        cancel.clicked.connect(self.reject)
+        save = QtWidgets.QPushButton(tr("save"))
+        save.setObjectName("PrimaryButton")
+        save.setCursor(QtCore.Qt.PointingHandCursor)
+        save.clicked.connect(self.accept)
+        footer.addStretch(1)
+        footer.addWidget(cancel)
+        footer.addWidget(save)
+        layout.addLayout(footer)
+
+        self._refresh_reminders()
+
+    # ---- steps -----------------------------------------------------------
+    def _add_step(self):
+        entry = self._add_step_row("", False)
+        entry["edit"].setFocus()
+
+    def _add_step_row(self, title="", done=False):
+        holder = QtWidgets.QWidget()
+        line = QtWidgets.QHBoxLayout(holder)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.setSpacing(8)
+        check = QtWidgets.QCheckBox()
+        check.setObjectName("StepCheck")
+        check.setChecked(bool(done))
+        edit = QtWidgets.QLineEdit(title)
+        edit.setPlaceholderText(tr("det_step_ph"))
+        remove = IconButton("x", self.theme_name, "mute", 14, tr("delete"))
+        remove.setFixedSize(24, 24)
+        line.addWidget(check)
+        line.addWidget(edit, 1)
+        line.addWidget(remove)
+        self.steps_box.addWidget(holder)
+        entry = {"holder": holder, "check": check, "edit": edit}
+        self._sub_rows.append(entry)
+        remove.clicked.connect(lambda: self._remove_step(entry))
+        return entry
+
+    def _remove_step(self, entry):
+        if entry in self._sub_rows:
+            self._sub_rows.remove(entry)
+        entry["holder"].setParent(None)
+
+    # ---- reminders -------------------------------------------------------
+    def _add_reminder(self):
+        dialog = ReminderDialog(self, self.theme_name)
+        if dialog.exec_() == QtWidgets.QDialog.Accepted:
+            when = dialog.get_datetime()
+            if when is not None:
+                self._reminders.append(when.strftime("%Y-%m-%d %H:%M:%S"))
+                self._reminders.sort()
+                self._refresh_reminders()
+
+    def _drop_reminder(self, raw):
+        if raw in self._reminders:
+            self._reminders.remove(raw)
+        self._refresh_reminders()
+
+    def _refresh_reminders(self):
+        while self.rem_box.count():
+            item = self.rem_box.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.setParent(None)
+        if not self._reminders:
+            label = QtWidgets.QLabel(tr("det_none_yet"))
+            label.setObjectName("Muted")
+            self.rem_box.addWidget(label)
+            return
+        for raw in list(self._reminders):
+            holder = QtWidgets.QWidget()
+            line = QtWidgets.QHBoxLayout(holder)
+            line.setContentsMargins(0, 0, 0, 0)
+            line.setSpacing(8)
+            text = QtWidgets.QLabel(raw.replace("T", " ")[:16])
+            text.setObjectName("Muted")
+            remove = IconButton("x", self.theme_name, "mute", 14, tr("delete"))
+            remove.setFixedSize(24, 24)
+            remove.clicked.connect(lambda _=False, r=raw: self._drop_reminder(r))
+            line.addWidget(text, 1)
+            line.addWidget(remove)
+            self.rem_box.addWidget(holder)
+
+    # ---- result ----------------------------------------------------------
+    def values(self):
+        steps = []
+        for entry in self._sub_rows:
+            title = entry["edit"].text().strip()
+            if title:
+                steps.append({"id": "", "title": title, "done": entry["check"].isChecked()})
+        due = self.due_edit.date()
+        has_due = due != self.due_edit.minimumDate()
+        frequency = self.repeat_combo.currentData()
+        return {
+            "text": self.title_edit.text().strip() or self.task.text,
+            "notes": self.notes_edit.toPlainText().strip(),
+            "category": self.category_combo.currentData() or self.task.category,
+            "importance": int(self.importance_combo.currentData() or 0),
+            "star": self.star_check.isChecked(),
+            "due": ("%04d-%02d-%02d" % (due.year(), due.month(), due.day())
+                    if has_due else None),
+            "subs": steps,
+            "repeat": ({"freq": frequency, "interval": int(self.repeat_every.value())}
+                       if frequency else None),
+            "reminders": sorted(self._reminders),
+        }
 
 
 class ConfirmDialog(BaseDialog):

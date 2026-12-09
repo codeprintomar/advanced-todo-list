@@ -201,7 +201,7 @@ QPushButton#CategoryButton:checked { background: $hover; color: $ink; font-weigh
 QPushButton#DangerButton { color: $red; font-size: 9pt; }
 QPushButton#DangerButton:hover { background: rgba(255, 107, 138, 0.12); }
 
-QLineEdit, QComboBox, QDateEdit, QTimeEdit, QSpinBox {
+QLineEdit, QComboBox, QDateEdit, QTimeEdit, QSpinBox, QPlainTextEdit {
     background: $field;
     border: 1px solid $line;
     border-radius: 10px;
@@ -210,7 +210,8 @@ QLineEdit, QComboBox, QDateEdit, QTimeEdit, QSpinBox {
     selection-background-color: $blue;
     selection-color: #FFFFFF;
 }
-QLineEdit:focus, QComboBox:focus, QDateEdit:focus, QTimeEdit:focus {
+QLineEdit:focus, QComboBox:focus, QDateEdit:focus, QTimeEdit:focus,
+QPlainTextEdit:focus {
     border: 1px solid $line2;
     background: $card;
 }
@@ -254,6 +255,20 @@ QCheckBox#TaskCheck::indicator:hover { border-color: $blue; }
 QCheckBox#TaskCheck::indicator:checked {
     background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 $blue, stop:1 $purple2);
     border: 1.6px solid $blue;
+    image: url($check_path);
+}
+
+QCheckBox#StepCheck { background: transparent; spacing: 9px; color: $ink; font-size: 9.6pt; }
+QCheckBox#StepCheck::indicator {
+    width: 17px; height: 17px;
+    border-radius: 6px;
+    border: 1.5px solid $line2;
+    background: transparent;
+}
+QCheckBox#StepCheck::indicator:hover { border-color: $blue; }
+QCheckBox#StepCheck::indicator:checked {
+    background: $blue;
+    border: 1.5px solid $blue;
     image: url($check_path);
 }
 

@@ -12,6 +12,7 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 
 from todoapp import config, theme
 from todoapp.i18n import i18n, tr
+from todoapp.dialogs import TaskDetailsDialog
 from todoapp.login import LoginWindow
 from todoapp.main_window import MainWindow
 from todoapp.storage import Settings, Task, TaskManager, UserManager
@@ -193,6 +194,28 @@ def run_selftest(out_dir, username="omar", password="demo1234"):
     capture(main_window, "05-calendar-en-dark.png")
     main_window.suppress_quit = True
     main_window.close()
+
+    # 2c) one task with its detail fields open
+    detail_task = next((t for t in main_window.task_manager.tasks if not t.checked), None)
+    if detail_task is not None:
+        detail_task.notes = "Bring the two colour samples and the quote from last week."
+        detail_task.star = True
+        detail_task.subs = [
+            {"id": "s1", "title": "Check the paper weight", "done": True},
+            {"id": "s2", "title": "Confirm the delivery date", "done": False},
+            {"id": "s3", "title": "Ask about the bulk price", "done": False},
+        ]
+        detail_task.repeat = {"freq": "week", "interval": 1}
+        detail_task.reminders = [
+            (datetime.datetime.now() + datetime.timedelta(days=2)).replace(
+                hour=9, minute=0, second=0).strftime("%Y-%m-%d %H:%M:%S")]
+        detail_task.due = (datetime.date.today() + datetime.timedelta(days=2)).isoformat()
+        details_dialog = TaskDetailsDialog(
+            detail_task, main_window, main_window.theme_name,
+            categories=main_window.task_manager.category_names())
+        details_dialog.resize(560, 720)
+        capture(details_dialog, "07-details-en-dark.png")
+        details_dialog.close()
 
     # 3) main window, Arabic / daylight (right-to-left, same features)
     app.settings.set("language", "ar")

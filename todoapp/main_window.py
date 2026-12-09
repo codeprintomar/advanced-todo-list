@@ -432,6 +432,7 @@ class MainWindow(QtWidgets.QMainWindow):
         for index, task in enumerate(visible):
             row = TaskRow(task, self.theme_name)
             row.toggled.connect(self._on_task_toggled)
+            row.details_requested.connect(self._on_task_details)
             row.delete_requested.connect(self._on_task_delete)
             row.reminder_requested.connect(self._on_task_reminder)
             row.rename_requested.connect(self._on_task_rename)
@@ -467,6 +468,7 @@ class MainWindow(QtWidgets.QMainWindow):
         for index, task in enumerate(day_tasks):
             row = TaskRow(task, self.theme_name)
             row.toggled.connect(self._on_task_toggled)
+            row.details_requested.connect(self._on_task_details)
             row.delete_requested.connect(self._on_task_delete)
             row.reminder_requested.connect(self._on_task_reminder)
             row.rename_requested.connect(self._on_task_rename)
@@ -525,6 +527,17 @@ class MainWindow(QtWidgets.QMainWindow):
     def _on_task_toggled(self, task_id, checked):
         self.task_manager.set_checked(task_id, checked)
         QtCore.QTimer.singleShot(160, self._refresh)
+
+    def _on_task_details(self, task_id):
+        task = self.task_manager.by_id(task_id)
+        if not task:
+            return
+        dialog = dialogs.TaskDetailsDialog(task, self, self.theme_name,
+                                           categories=self.task_manager.category_names())
+        if dialog.exec_() == QtWidgets.QDialog.Accepted:
+            self.task_manager.apply_details(task_id, dialog.values())
+            self._refresh()
+            self.toast.show_message(tr("saved"), self.theme_name)
 
     def _on_task_delete(self, task_id):
         task = self.task_manager.by_id(task_id)

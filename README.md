@@ -1,46 +1,79 @@
 # Advanced To-Do List
 
-A desktop task manager for Windows, built with Python and PyQt5. Sign in with
-your own account, keep tasks in categories, give them an importance, attach
-reminders, and export the list to Excel or PDF.
+A task manager for Windows, made by CodePrint. Plans the day, keeps the list in
+order, and reminds you before things are due.
 
-Everything is offline. Accounts, tasks and pictures stay in a folder on your
-machine, and the interface ships its own icons and fonts, so nothing is
-downloaded while the app runs.
+## Download
+
+**[Download Advanced To-Do List for Windows](https://github.com/codeprintomar/advanced-todo-list/releases/latest)**
+
+One file, `AdvancedTodoList.exe`. Windows 10 or 11, 64-bit. Nothing to install:
+download it, put it anywhere you like, and double-click it.
+
+Windows will show a SmartScreen warning the first time, because the file is not
+code-signed. That warning is about the missing signature, not about the program.
+Click **More info**, then **Run anyway**.
+
+If you would rather not sign in to GitHub to fetch it, the same build is here:
+[AdvancedTodoList.exe on Google Drive](https://drive.google.com/file/d/1yRqMJIDenFR8F9xjmbJxqyLcWCuwvt6E/view)
 
 ## What it does
 
-- **Accounts.** One or more local accounts, passwords stored as bcrypt hashes.
-- **Tasks.** Text, category, importance (none / low / medium / high), done flag.
-- **Reminders.** Pick a date and time; a desktop notification fires while the
-  app is running. Reminders are stored per task.
-- **Views.** All tasks, Today (reminders due today), Upcoming (later reminders),
-  Completed, plus one view per category.
-- **Search.** Matches task text, category names, and `#tags` exactly.
-- **Categories.** Created from the tasks you write, or added up front.
-- **Profile picture.** Any image, kept inside the app's data folder.
-- **Export.** Excel (styled sheet, frozen header, filters) and PDF (rendered by
-  Qt's text engine, so Arabic comes out shaped and right to left).
-- **Toggl Track.** Opens the Toggl desktop app; the path is found automatically
-  and can be set by hand in Settings.
-- **Two themes.** Midnight (dark navy) and Daylight (light), in the CodePrint
-  palette.
-- **Two languages.** English and Arabic, one at a time, with the whole window
-  switching direction. The app never mixes them.
+Your account, your tasks and your pictures stay on your own machine. The app
+ships its own icons and fonts and never calls out to the internet while it runs.
+
+- **Your own account.** Sign in with a username and password. Passwords are
+  stored as bcrypt hashes, never in plain text.
+- **Tasks.** Title, category, importance (none, low, medium or high), notes, and
+  a star for the few things that matter most.
+- **Steps inside a task.** Break a task into steps, tick them as you go, and the
+  task ticks itself when the last step is done.
+- **Calendar.** A real month view, Saturday first, with a coloured dot for every
+  day that has work. Pick a day and its list sits beside it, ready to add to.
+- **Reminders.** One or many per task. A desktop notification fires while the
+  app is open.
+- **Repeat.** Daily, weekly, monthly or yearly, so the regular things come back
+  without being retyped.
+- **Views.** All tasks, Calendar, Today, Upcoming, Completed, and one view per
+  category.
+- **Search.** Matches the text, the category, and `#tags` exactly.
+- **Export.** Excel (styled sheet, frozen header, filters) and PDF. Arabic comes
+  out shaped and right to left in both.
+- **Toggl Track.** Opens the Toggl desktop app when you want to time a task.
+- **Two themes, two languages.** Midnight (dark navy) and Daylight (light) in
+  the CodePrint palette, in English or Arabic, one at a time, with the whole
+  window switching direction.
 
 ## Run from source
+
+Python 3.9 or newer (the Windows build uses 3.11).
 
 ```bash
 python -m pip install -r requirements.txt
 python main.py
 ```
 
+Useful flags:
+
+```bash
+python main.py --demo              # open with sample data
+python main.py --lang ar           # start in Arabic
+python main.py --theme light       # start in the light theme
+python main.py --selftest out/     # render the screens to PNG and exit
+```
+
+The headless smoke test exercises the real windows:
+
+```bash
+QT_QPA_PLATFORM=offscreen python tests/smoke.py
+```
+
 ## Build the Windows executable
 
-The build runs on GitHub Actions (`.github/workflows/build-windows.yml`): it
-installs the dependencies, runs the smoke test, builds a single-file EXE with
-PyInstaller, launches that EXE, saves screenshots of the real windows into
-`proof/`, and publishes the EXE as a release.
+The build runs on GitHub Actions
+(`.github/workflows/build-windows.yml`) on a Windows runner: it installs the
+dependencies, runs the smoke test, builds with PyInstaller, launches the
+executable to prove it renders, and publishes the result as a release.
 
 To build locally on Windows:
 
@@ -49,65 +82,20 @@ python -m pip install -r requirements.txt pyinstaller==6.11.1
 pyinstaller --noconfirm --clean AdvancedTodoList.spec
 ```
 
-The result is `dist\AdvancedTodoList.exe`: one file, no console window, no
-Python needed on the machine that runs it.
+The result is `dist/AdvancedTodoList.exe`.
 
-## Where your data lives
+## Where the data lives
 
-`%APPDATA%\AdvancedTodoList\` on Windows (`~/.local/share/AdvancedTodoList` on
-Linux and macOS), containing:
+Everything is per Windows user, under the app's own data folder
+(`%APPDATA%\AdvancedTodoList`): `users.json` for accounts,
+`tasks_<user>.json` for the tasks and categories, and `pictures/` for profile
+pictures. Back those files up and you have backed up the app.
 
-| File | What it holds |
-| --- | --- |
-| `users.json` | accounts and password hashes |
-| `tasks_<user>.json` | that user's tasks and categories |
-| `settings.json` | language, theme, Toggl path, last user |
-| `avatars/` | profile pictures |
+## Fonts
 
-Files from the older single-file version (`users.json`, `tasks_*.json` next to
-the program) are copied in on first run.
+Tajawal is bundled for Arabic and Latin text. It is licensed under the SIL Open
+Font License; see `LICENSE-fonts.txt`.
 
-## Project layout
+## Licence
 
-```
-main.py                  entry point, window controller, screenshot self-test
-todoapp/config.py        paths and app metadata
-todoapp/i18n.py          every string, English and Arabic
-todoapp/theme.py         palettes and the stylesheet
-todoapp/icons.py         bundled SVG icons, recoloured at runtime
-todoapp/storage.py       accounts, tasks, settings (atomic writes)
-todoapp/widgets.py       task rows, chips, avatar, empty states
-todoapp/login.py         sign-in window
-todoapp/main_window.py   the main window
-todoapp/dialogs.py       reminder, profile picture, settings, confirmations
-todoapp/export.py        Excel and PDF export
-todoapp/toggl.py         finding and launching Toggl Track
-assets/                  icons, logo, app.ico, Tajawal font
-tests/smoke.py           headless checks of accounts, tasks, exports
-tools/make_assets.py     regenerates the icons and the .ico
-```
-
-## Tests
-
-```bash
-QT_QPA_PLATFORM=offscreen python tests/smoke.py
-```
-
-The smoke test creates accounts, adds and completes tasks, fires a due
-reminder, filters by hashtag, writes both export formats, opens each dialog,
-and switches theme and language.
-
-## Self-test screenshots
-
-```bash
-AdvancedTodoList.exe --selftest proof
-```
-
-Renders the sign-in window and the main window (English/dark, Arabic/light)
-from the running executable and saves them as PNGs. The CI build uses this to
-prove the shipped EXE renders.
-
-## Third-party notices
-
-The bundled Tajawal font is licensed under the SIL Open Font License 1.1, see
-`LICENSE-fonts.txt`.
+The application code is Copyright CodePrint. All rights reserved.

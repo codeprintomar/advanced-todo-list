@@ -126,6 +126,7 @@ class TaskRow(QtWidgets.QFrame):
     """One task: tick box, title, meta chips and the row's own actions."""
 
     toggled = QtCore.pyqtSignal(str, bool)
+    details_requested = QtCore.pyqtSignal(str)
     delete_requested = QtCore.pyqtSignal(str)
     reminder_requested = QtCore.pyqtSignal(str)
     rename_requested = QtCore.pyqtSignal(str)
@@ -189,6 +190,17 @@ class TaskRow(QtWidgets.QFrame):
             )
             chips.addWidget(importance_chip)
 
+        if getattr(self.task, "star", False):
+            chips.addWidget(Chip("\u2605", color=palette["amber"],
+                                 background=_alpha(palette["amber"], 0.16), bold=True))
+
+        done_steps, total_steps = self.task.sub_progress()
+        if total_steps:
+            chips.addWidget(Chip("%d/%d" % (done_steps, total_steps),
+                                 color=palette["mute"],
+                                 background=_alpha(palette["mute"], 0.12),
+                                 icon_name="layers", icon_color=palette["mute"]))
+
         next_reminder = self.task.next_reminder()
         if next_reminder:
             chips.addWidget(Chip(_format_when(next_reminder),
@@ -203,19 +215,24 @@ class TaskRow(QtWidgets.QFrame):
         actions = QtWidgets.QHBoxLayout()
         actions.setContentsMargins(0, 0, 0, 0)
         actions.setSpacing(2)
+        self.details_btn = IconButton("layers", self.theme_name, "mute", 16,
+                                      tr("det_open"))
         self.rename_btn = IconButton("pencil", self.theme_name, "mute", 16,
                                      tr("edit"))
         self.remind_btn = IconButton("clock", self.theme_name, "mute", 16,
                                      tr("set_reminder"))
         self.delete_btn = IconButton("trash", self.theme_name, "mute", 16,
                                      tr("delete"))
+        self.details_btn.clicked.connect(
+            lambda: self.details_requested.emit(self.task.id))
         self.rename_btn.clicked.connect(
             lambda: self.rename_requested.emit(self.task.id))
         self.remind_btn.clicked.connect(
             lambda: self.reminder_requested.emit(self.task.id))
         self.delete_btn.clicked.connect(
             lambda: self.delete_requested.emit(self.task.id))
-        for button in (self.rename_btn, self.remind_btn, self.delete_btn):
+        for button in (self.details_btn, self.rename_btn, self.remind_btn,
+                       self.delete_btn):
             actions.addWidget(button, 0, QtCore.Qt.AlignTop)
         row.addLayout(actions, 0)
 
