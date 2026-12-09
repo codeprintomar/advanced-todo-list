@@ -95,6 +95,7 @@ def read_cache():
         data = {}
     data.setdefault("fetched_at", "")
     data.setdefault("entries", [])
+    data.setdefault("range", ["", ""])
     data.setdefault("blocked_until", "")
     data.setdefault("wait_minutes", FIRST_WAIT_MINUTES)
     if not isinstance(data["entries"], list):
@@ -159,8 +160,8 @@ def fetch_entries(token, start_date, end_date):
     return [item for item in payload if isinstance(item, dict)]
 
 
-def refresh(force=False, now=None, days=30):
-    """Pull the last month of entries, unless the cache is still fresh."""
+def refresh(force=False, now=None, days=30, start_date=None, end_date=None):
+    """Pull the entries for a range, unless the cache already holds that range."""
     now = now or datetime.datetime.now()
     token = load_token()
     if not token:
@@ -177,8 +178,8 @@ def refresh(force=False, now=None, days=30):
         if (now - fetched_at).total_seconds() < CACHE_SECONDS:
             return cache
 
-    start = (now.date() - datetime.timedelta(days=days)).isoformat()
-    end = now.date().isoformat()
+    start = start_date or (now.date() - datetime.timedelta(days=days)).isoformat()
+    end = end_date or now.date().isoformat()
     try:
         entries = fetch_entries(token, start, end)
     except TogglError as error:
@@ -194,6 +195,7 @@ def refresh(force=False, now=None, days=30):
     fresh = {
         "fetched_at": now.isoformat(timespec="seconds"),
         "entries": entries,
+        "range": [start, end],
         "blocked_until": "",
         "wait_minutes": FIRST_WAIT_MINUTES,
     }
@@ -206,39 +208,140 @@ def _entry_start(entry):
     return str(entry.get("start") or "")[:10]
 
 
-def summarise(entries, today=None, week_start=None):
-    """Totals by day and by task, from the entries we already hold."""
+def in_range(entry, start=None, end=None):
+    day = _entry_start(entry)
+    if start and day < start:
+        return False
+    if end and day > end:
+        return False
+    return True
+
+
+def filter_entries(entries, start=None, end=None):
+    return [entry for entry in (entries or []) if in_range(entry, start, end)]
+
+
+def covers(cache, start, end):
+    """Does the cache already hold this whole range?"""
+    held = cache.get("range") or ["", ""]
+    try:
+        held_start, held_end = str(held[0]), str(held[1])
+    except (IndexError, TypeError):
+        return False
+    if not held_start or not held_end:
+        return False
+    return held_start <= str(start) and held_end >= str(end)
+
+
+def _entry_hour(entry):
+    stamp = str(entry.get("start") or "")
+    try:
+        return datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00")).hour
+    except ValueError:
+        return None
+
+
+def summarise(entries, today=None, week_start=None, project_names=None):
+    """Totals, leaders and patterns, from the entries we already hold."""
     today = today or datetime.date.today()
     week_start = week_start or (today - datetime.timedelta(days=today.weekday()))
+    project_names = project_names or {}
     total = 0
     today_seconds = 0
     week_seconds = 0
+    counted = 0
     by_day = {}
     by_task = {}
+    by_project = {}
+    by_hour = {}
+    by_weekday = {}
+    weekend_seconds = 0
+    longest = 0
     for entry in entries or []:
         seconds = int(entry.get("duration") or 0)
         if seconds <= 0:      # a running entry reports a negative duration
             continue
+        counted += 1
         day = _entry_start(entry)
         total += seconds
+        longest = max(longest, seconds)
         by_day[day] = by_day.get(day, 0) + seconds
         if day == today.isoformat():
             today_seconds += seconds
         try:
-            if datetime.date.fromisoformat(day) >= week_start:
+            parsed_day = datetime.date.fromisoformat(day)
+            if parsed_day >= week_start:
                 week_seconds += seconds
+            by_weekday[parsed_day.weekday()] = by_weekday.get(parsed_day.weekday(), 0) + seconds
+            if parsed_day.weekday() >= 5:
+                weekend_seconds += seconds
         except ValueError:
             pass
         label = (entry.get("description") or "").strip()
         by_task[label] = by_task.get(label, 0) + seconds
+        project_id = entry.get("project_id")
+        if project_id not in (None, "", 0):
+            name = project_names.get(project_id) or project_names.get(str(project_id))
+            by_project[name or "Project %s" % project_id] = \
+                by_project.get(name or "Project %s" % project_id, 0) + seconds
+        hour = _entry_hour(entry)
+        if hour is not None:
+            by_hour[hour] = by_hour.get(hour, 0) + seconds
+    days = sorted(by_day.items(), reverse=True)
     return {
-        "count": len([e for e in (entries or []) if int(e.get("duration") or 0) > 0]),
+        "count": counted,
         "total": total,
         "today": today_seconds,
         "week": week_seconds,
-        "by_day": sorted(by_day.items(), reverse=True),
+        "by_day": days,
         "by_task": sorted(by_task.items(), key=lambda pair: -pair[1]),
+        "by_project": sorted(by_project.items(), key=lambda pair: -pair[1]),
+        "by_hour": sorted(by_hour.items()),
+        "by_weekday": sorted(by_weekday.items()),
+        "busiest_day": days[0] if days else ("", 0),
+        "active_days": len(days),
+        "average_session": int(total / counted) if counted else 0,
+        "longest_session": longest,
+        "weekend_seconds": weekend_seconds,
+        "top_task": sorted(by_task.items(), key=lambda pair: -pair[1])[:1],
+        "top_project": sorted(by_project.items(), key=lambda pair: -pair[1])[:1],
+        "busiest_hour": max(by_hour.items(), key=lambda pair: pair[1]) if by_hour else None,
     }
+
+
+def to_csv(entries, project_names=None):
+    """Every entry as a row, for a spreadsheet or an accountant."""
+    import csv
+    import io
+
+    project_names = project_names or {}
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["Start date", "Start", "End", "Duration", "Seconds",
+                     "Project", "Description", "Tags", "Billable"])
+    for entry in sorted(entries or [], key=lambda e: str(e.get("start") or "")):
+        seconds = int(entry.get("duration") or 0)
+        if seconds <= 0:
+            continue
+        project_id = entry.get("project_id")
+        project = project_names.get(project_id) or project_names.get(str(project_id)) or ""
+        if not project and project_id not in (None, "", 0):
+            project = "Project %s" % project_id
+        start = str(entry.get("start") or "")
+        stop = str(entry.get("stop") or "")
+        tags = entry.get("tags") or []
+        writer.writerow([
+            start[:10],
+            start[11:16],
+            stop[11:16],
+            humanise(seconds),
+            seconds,
+            project,
+            (entry.get("description") or "").strip(),
+            ", ".join(str(tag) for tag in tags),
+            "yes" if entry.get("billable") else "",
+        ])
+    return buffer.getvalue()
 
 
 def humanise(seconds, hours_pattern="{h}h {m}m", minutes_pattern="{m}m"):

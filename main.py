@@ -271,18 +271,26 @@ def run_selftest(out_dir, username="omar", password="demo1234"):
     from todoapp import toggl_api
     demo_now = datetime.datetime.now()
     demo_entries = []
-    for back, minutes in ((0, 95), (0, 40), (1, 130), (2, 60), (3, 45), (4, 115), (6, 80)):
+    for back, minutes, task in ((0, 95, "Client site build"), (0, 40, "Invoices and admin"),
+                                (1, 130, "Client site build"), (2, 60, "Physics revision"),
+                                (3, 45, "Physics revision"), (4, 115, "Client site build"),
+                                (6, 80, "Invoices and admin")):
         start = (demo_now - datetime.timedelta(days=back)).replace(hour=9, minute=0, second=0)
-        demo_entries.append({"description": "Client site build" if back % 2 else "Invoices and admin",
-                             "start": start.isoformat(), "duration": minutes * 60})
+        demo_entries.append({"description": task,
+                             "start": start.isoformat(),
+                             "stop": (start + datetime.timedelta(minutes=minutes)).isoformat(),
+                             "duration": minutes * 60})
     toggl_api.write_cache({"fetched_at": demo_now.isoformat(timespec="seconds"),
-                           "entries": demo_entries, "blocked_until": "", "wait_minutes": 15})
+                           "entries": demo_entries,
+                           "range": [(demo_now.date() - datetime.timedelta(days=29)).isoformat(),
+                                     demo_now.date().isoformat()],
+                           "blocked_until": "", "wait_minutes": 15})
     main_window.toast.hide()
     main_window._select_view("toggl")
-    main_window.resize(1180, 760)
+    main_window.resize(1180, 980)
     capture(main_window, "12-toggl-en-dark.png")
-    toggl_api.write_cache({"fetched_at": "", "entries": [], "blocked_until": "",
-                           "wait_minutes": 15})
+    toggl_api.write_cache({"fetched_at": "", "entries": [], "range": ["", ""],
+                           "blocked_until": "", "wait_minutes": 15})
     main_window._select_view("all")
 
     # 3) main window, Arabic / daylight (right-to-left, same features)
