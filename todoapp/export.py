@@ -90,6 +90,7 @@ def _pdf_html(tasks, username, theme_name):
     mute = "#4A5878"
     dim = "#7E8BA6"
     done = sum(1 for t in tasks if t.checked)
+    locale = QtCore.QLocale("ar" if i18n.is_rtl else "en")
     rows = []
     for task in tasks:
         color = dim if task.checked else ink
@@ -97,25 +98,46 @@ def _pdf_html(tasks, username, theme_name):
         importance = tr("imp_%d" % task.importance)
         imp_color = theme.importance_color(task.importance, "light")
         reminders = ", ".join(dt.strftime("%Y-%m-%d %H:%M") for dt in task.reminder_datetimes())
+
+        # the task cell carries the title, then its notes and steps in smaller type
+        cell = ['<div style="color:%s;%s">%s</div>'
+                % (color, strike, html.escape(task.text))]
+        if task.notes:
+            cell.append('<div style="color:%s; font-size:8.5pt; margin-top:2px">%s</div>'
+                        % (mute, html.escape(task.notes)))
+        steps_done, steps_total = task.sub_progress()
+        if steps_total:
+            cell.append('<div style="color:%s; font-size:8.5pt; margin-top:2px">%s</div>'
+                        % (dim, html.escape(tr("col_steps", done=steps_done,
+                                               total=steps_total))))
+
+        due_day = task.due_date()
+        if due_day is not None:
+            due = locale.toString(QtCore.QDate(due_day.year, due_day.month, due_day.day),
+                                  "d MMM yyyy")
+        else:
+            due = ""
         rows.append(
             '<tr>'
-            '<td style="color:%(color)s;%(strike)s">%(text)s</td>'
-            '<td align="center" style="color:%(imp_color)s">%(importance)s</td>'
+            '<td>%(cell)s</td>'
+            '<td align="center" style="color:%(mute)s; font-size:9pt">%(status)s</td>'
+            '<td style="color:%(mute)s; font-size:9pt">%(due)s</td>'
             '<td style="color:%(mute)s">%(category)s</td>'
+            '<td align="center" style="color:%(imp_color)s">%(importance)s</td>'
             '<td style="color:%(mute)s; font-size:9pt">%(reminders)s</td>'
             '</tr>' % {
-                "color": color,
-                "strike": strike,
-                "text": html.escape(task.text),
-                "importance": html.escape(importance),
-                "imp_color": imp_color,
+                "cell": "".join(cell),
                 "mute": mute,
+                "status": html.escape(tr("status_done") if task.checked
+                                      else tr("status_open")),
+                "due": html.escape(due),
                 "category": html.escape(category_label(task.category)),
+                "imp_color": imp_color,
+                "importance": html.escape(importance),
                 "reminders": html.escape(reminders),
             }
         )
 
-    locale = QtCore.QLocale("ar" if i18n.is_rtl else "en")
     generated = locale.toString(QtCore.QDateTime.currentDateTime(), "d MMM yyyy, hh:mm")
     return """
 <html><head><style>
@@ -133,8 +155,8 @@ td { font-size: 10pt; padding: 8px 6px; border-bottom: 0.5px solid %(line)s; }
 <div class="meta">%(summary)s</div>
 <div class="meta">%(generated)s</div>
 <table>
-<tr><th>%(col_task)s</th><th>%(col_importance)s</th><th>%(col_category)s</th>
-<th>%(col_reminders)s</th></tr>
+<tr><th>%(col_task)s</th><th>%(col_status)s</th><th>%(col_due)s</th>
+<th>%(col_category)s</th><th>%(col_importance)s</th><th>%(col_reminders)s</th></tr>
 %(rows)s
 </table>
 </body></html>
@@ -149,10 +171,12 @@ td { font-size: 10pt; padding: 8px 6px; border-bottom: 0.5px solid %(line)s; }
         "summary": html.escape(tr("progress", done=done, total=len(tasks))),
         "generated": html.escape(tr("pdf_generated", when=generated)),
         "col_task": html.escape(tr("col_task")),
+        "col_status": html.escape(tr("col_status")),
+        "col_due": html.escape(tr("col_due")),
         "col_importance": html.escape(tr("col_importance")),
         "col_category": html.escape(tr("col_category")),
         "col_reminders": html.escape(tr("col_reminders")),
-        "rows": "".join(rows) or '<tr><td colspan="4">-</td></tr>',
+        "rows": "".join(rows) or '<tr><td colspan="6">-</td></tr>',
     }
 
 

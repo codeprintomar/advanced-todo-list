@@ -243,6 +243,8 @@ STRINGS = {
     "col_importance": ("Importance", "الأهمية"),
     "col_category": ("Category", "التصنيف"),
     "col_reminders": ("Reminders", "التذكيرات"),
+    "col_due": ("Due", "الاستحقاق"),
+    "col_steps": ("{done} of {total} steps", "{done} من {total} خطوات"),
     "status_done": ("Done", "خلصت"),
     "status_open": ("Open", "مفتوحة"),
     "pdf_title": ("Task report", "تقرير المهام"),
