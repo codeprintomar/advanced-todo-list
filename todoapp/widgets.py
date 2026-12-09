@@ -130,6 +130,207 @@ class Avatar(QtWidgets.QLabel):
         self.setPixmap(pm)
 
 
+class FocusView(QtWidgets.QWidget):
+    """A clock that counts the time spent on one task, and the sessions behind it."""
+
+    session_finished = QtCore.pyqtSignal(int, str)
+
+    def __init__(self, theme_name="dark", parent=None):
+        super().__init__(parent)
+        self.theme_name = theme_name
+        self._seconds = 0
+        self._running = False
+        self._paused = False
+        self._timer = QtCore.QTimer(self)
+        self._timer.setInterval(1000)
+        self._timer.timeout.connect(self._tick)
+        self._build()
+
+    def _build(self):
+        palette = theme.palette(self.theme_name)
+        outer = QtWidgets.QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 6, 0)
+        outer.setSpacing(14)
+
+        card = QtWidgets.QFrame()
+        card.setObjectName("FocusCard")
+        card.setStyleSheet(
+            "QFrame#FocusCard { background: %s; border: 1px solid %s; border-radius: 16px; }"
+            % (palette["card"], palette["line"]))
+        inner = QtWidgets.QVBoxLayout(card)
+        inner.setContentsMargins(28, 26, 28, 24)
+        inner.setSpacing(14)
+
+        hint = QtWidgets.QLabel(tr("focus_hint"))
+        hint.setStyleSheet("color: %s; font-size: 9.5pt;" % palette["mute"])
+        hint.setWordWrap(True)
+        inner.addWidget(hint)
+
+        self.time_label = QtWidgets.QLabel("00:00")
+        self.time_label.setAlignment(QtCore.Qt.AlignCenter)
+        self.time_label.setStyleSheet(
+            "color: %s; font-size: 46pt; font-weight: 700; letter-spacing: 2px;"
+            % palette["ink"])
+        inner.addWidget(self.time_label)
+
+        self.task_combo = QtWidgets.QComboBox()
+        self.task_combo.setMinimumHeight(36)
+        self.task_combo.setStyleSheet(
+            "QComboBox { background: %s; color: %s; border: 1px solid %s;"
+            " border-radius: 10px; padding: 6px 12px; font-size: 10pt; }"
+            % (palette["bg2"], palette["ink"], palette["line"]))
+        inner.addWidget(self.task_combo)
+
+        buttons = QtWidgets.QHBoxLayout()
+        buttons.setSpacing(10)
+        buttons.addStretch(1)
+        self.start_btn = QtWidgets.QPushButton(tr("focus_start"))
+        self.start_btn.setObjectName("PrimaryButton")
+        self.start_btn.setCursor(QtCore.Qt.PointingHandCursor)
+        self.start_btn.setMinimumWidth(120)
+        self.start_btn.clicked.connect(self.start)
+        buttons.addWidget(self.start_btn)
+
+        self.pause_btn = QtWidgets.QPushButton(tr("focus_pause"))
+        self.pause_btn.setObjectName("GhostButton")
+        self.pause_btn.setCursor(QtCore.Qt.PointingHandCursor)
+        self.pause_btn.setMinimumWidth(110)
+        self.pause_btn.clicked.connect(self.toggle_pause)
+        self.pause_btn.setVisible(False)
+        buttons.addWidget(self.pause_btn)
+
+        self.stop_btn = QtWidgets.QPushButton(tr("focus_stop"))
+        self.stop_btn.setObjectName("GhostButton")
+        self.stop_btn.setCursor(QtCore.Qt.PointingHandCursor)
+        self.stop_btn.setMinimumWidth(140)
+        self.stop_btn.clicked.connect(self.stop)
+        self.stop_btn.setVisible(False)
+        buttons.addWidget(self.stop_btn)
+        buttons.addStretch(1)
+        inner.addLayout(buttons)
+        outer.addWidget(card)
+
+        records_card = QtWidgets.QFrame()
+        records_card.setObjectName("FocusRecords")
+        records_card.setStyleSheet(
+            "QFrame#FocusRecords { background: %s; border: 1px solid %s;"
+            " border-radius: 16px; }" % (palette["card"], palette["line"]))
+        records_box = QtWidgets.QVBoxLayout(records_card)
+        records_box.setContentsMargins(22, 18, 22, 18)
+        records_box.setSpacing(10)
+
+        head = QtWidgets.QHBoxLayout()
+        title = QtWidgets.QLabel(tr("focus_records"))
+        title.setStyleSheet("color: %s; font-size: 9pt; font-weight: 700;"
+                            " letter-spacing: 0.6px;" % palette["mute"])
+        head.addWidget(title)
+        head.addStretch(1)
+        self.total_label = QtWidgets.QLabel("")
+        self.total_label.setStyleSheet("color: %s; font-size: 9pt;" % palette["dim"])
+        head.addWidget(self.total_label)
+        records_box.addLayout(head)
+
+        self.records_box = QtWidgets.QVBoxLayout()
+        self.records_box.setSpacing(6)
+        records_box.addLayout(self.records_box)
+        outer.addWidget(records_card)
+        outer.addStretch(1)
+
+    # ---- public ----------------------------------------------------------
+    def set_tasks(self, titles):
+        current = self.task_combo.currentText()
+        self.task_combo.clear()
+        self.task_combo.addItem(tr("focus_no_task"), "")
+        for title in titles:
+            self.task_combo.addItem(title, title)
+        index = self.task_combo.findData(current) if current else 0
+        self.task_combo.setCurrentIndex(max(0, index))
+
+    def set_records(self, records, total):
+        palette = theme.palette(self.theme_name)
+        while self.records_box.count():
+            item = self.records_box.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        self.total_label.setText(tr("focus_total", n=total))
+        if not records:
+            empty = QtWidgets.QLabel(tr("focus_none_yet"))
+            empty.setStyleSheet("color: %s; font-size: 9.5pt;" % palette["dim"])
+            self.records_box.addWidget(empty)
+            return
+        for entry in records:
+            row = QtWidgets.QWidget()
+            line = QtWidgets.QHBoxLayout(row)
+            line.setContentsMargins(0, 0, 0, 0)
+            line.setSpacing(10)
+            name = QtWidgets.QLabel(entry.get("task") or tr("focus_no_task"))
+            name.setStyleSheet("color: %s; font-size: 9.5pt;" % palette["ink"])
+            line.addWidget(name, 1)
+            when = str(entry.get("at", ""))[:10]
+            meta = QtWidgets.QLabel("%d %s · %s" % (int(entry.get("min", 0) or 0),
+                                                    tr("focus_minutes"), when))
+            meta.setStyleSheet("color: %s; font-size: 9pt;" % palette["dim"])
+            line.addWidget(meta)
+            self.records_box.addWidget(row)
+
+    def is_running(self):
+        return self._running
+
+    # ---- the clock -------------------------------------------------------
+    def start(self):
+        if self._running:
+            return
+        self._seconds = 0
+        self._running = True
+        self._paused = False
+        self._timer.start()
+        self._render_state()
+
+    def toggle_pause(self):
+        if not self._running:
+            return
+        self._paused = not self._paused
+        if self._paused:
+            self._timer.stop()
+        else:
+            self._timer.start()
+        self._render_state()
+
+    def stop(self):
+        if not self._running:
+            return
+        minutes = int(round(self._seconds / 60.0))
+        title = self.task_combo.currentData() or ""
+        self._timer.stop()
+        self._running = False
+        self._paused = False
+        self._seconds = 0
+        self.time_label.setText("00:00")
+        self._render_state()
+        if minutes >= 1:
+            self.session_finished.emit(minutes, title)
+
+    def _tick(self):
+        self._seconds += 1
+        self._show_time()
+
+    def _show_time(self):
+        hours, rest = divmod(self._seconds, 3600)
+        minutes, seconds = divmod(rest, 60)
+        if hours:
+            self.time_label.setText("%d:%02d:%02d" % (hours, minutes, seconds))
+        else:
+            self.time_label.setText("%02d:%02d" % (minutes, seconds))
+
+    def _render_state(self):
+        self.start_btn.setVisible(not self._running)
+        self.pause_btn.setVisible(self._running)
+        self.stop_btn.setVisible(self._running)
+        self.task_combo.setEnabled(not self._running)
+        self.pause_btn.setText(tr("focus_resume") if self._paused else tr("focus_pause"))
+
+
 class SectionHeader(QtWidgets.QFrame):
     """The fold-away title bar that sits above each group on the home screen."""
 

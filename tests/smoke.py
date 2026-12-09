@@ -204,6 +204,29 @@ def run():
     window._toggle_section("prev")
     check("and opens again", not (app.settings.get("collapsed") or {}).get("prev"))
 
+    # --- the focus clock --------------------------------------------------
+    focus = window.focus_view
+    focus.set_tasks(["Write the report", "Call the bank"])
+    check("the focus picker offers the open tasks", focus.task_combo.count() == 3)
+    focus.start()
+    check("the clock runs", focus.is_running())
+    focus.toggle_pause()
+    check("pausing keeps the clock", focus._paused and focus.is_running())
+    focus.toggle_pause()
+    focus._seconds = 1500
+    focus.stop()
+    check("a finished session is stored",
+          window.task_manager.focus and window.task_manager.focus[-1]["min"] == 25,
+          str(window.task_manager.focus[-1:]))
+    check("the total adds up", window.task_manager.focus_total() == 25)
+    focus.start()
+    focus._seconds = 20
+    focus.stop()
+    check("a session under a minute is not stored", window.task_manager.focus_total() == 25)
+    window._select_view("focus")
+    check("the focus page is showing", window.stack.currentIndex() == 3)
+    window._select_view("all")
+
     # --- exports ----------------------------------------------------------
     xlsx = os.path.join(TMP, "tasks.xlsx")
     export.export_excel(xlsx, window.task_manager.tasks, "dark")

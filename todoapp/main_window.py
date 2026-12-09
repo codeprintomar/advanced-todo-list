@@ -7,8 +7,9 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 from . import config, dialogs, export, icons, quickadd, theme, toggl
 from .i18n import category_label, i18n, tr
 from .storage import Task, TaskManager
-from .widgets import (Avatar, CalendarView, ChipBar, EmptyState, IconButton, ProgressRow,
-                      SearchField, SectionHeader, StatsView, TaskRow, Toast, set_clock_24h)
+from .widgets import (Avatar, CalendarView, ChipBar, EmptyState, FocusView, IconButton,
+                      ProgressRow, SearchField, SectionHeader, StatsView, TaskRow, Toast,
+                      set_clock_24h)
 
 VIEWS = ("all", "calendar", "stats", "today", "upcoming", "done", "category")
 
@@ -114,7 +115,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self._nav_buttons = {}
 
         for key, icon_name in (("all", "inbox"), ("calendar", "calendar"),
-                               ("stats", "target"), ("today", "sun"),
+                               ("stats", "target"), ("focus", "timer"), ("today", "sun"),
                                ("upcoming", "clock"), ("done", "check")):
             button = self._nav_button(tr("nav_" + key), icon_name)
             button.clicked.connect(lambda _=False, k=key: self._select_view(k))
@@ -307,9 +308,12 @@ class MainWindow(QtWidgets.QMainWindow):
         self.chips.changed.connect(self._on_cat_filter)
         box.addWidget(self.chips)
         self.stack = QtWidgets.QStackedWidget()
+        self.focus_view = FocusView(self.theme_name)
+        self.focus_view.session_finished.connect(self._on_focus_finished)
         self.stack.addWidget(self.scroll)
         self.stack.addWidget(self.calendar)
         self.stack.addWidget(self.stats_view)
+        self.stack.addWidget(self.focus_view)
         box.addWidget(self.stack, 1)
 
         # composer
@@ -352,6 +356,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.add_btn.setIcon(icons.icon("plus", "#FFFFFF", 16))
         self.add_btn.clicked.connect(self._add_task)
         composer_layout.addWidget(self.add_btn)
+        self.composer = composer
         box.addWidget(composer)
         return body
 
@@ -485,6 +490,11 @@ class MainWindow(QtWidgets.QMainWindow):
                     self.list_layout.insertWidget(index, self._task_row(task))
                     index += 1
 
+    def _on_focus_finished(self, minutes, title):
+        self.task_manager.add_focus(minutes, title)
+        self._refresh()
+        self._notify(tr("app_name"), tr("focus_saved", n=minutes))
+
     def _toggle_section(self, key):
         collapsed = dict(self.settings.get("collapsed") or {})
         collapsed[key] = not collapsed.get(key, False)
@@ -528,7 +538,11 @@ class MainWindow(QtWidgets.QMainWindow):
         self.progress.set_progress(done, total)
 
         self.chips.setVisible(self.view in ("all", "today", "upcoming", "done"))
-        self.sort_btn.setVisible(self.view not in ("calendar", "stats"))
+        plain = self.view not in ("calendar", "stats", "focus")
+        self.sort_btn.setVisible(plain)
+        self.search.setVisible(plain)
+        self.export_btn.setVisible(plain)
+        self.composer.setVisible(plain)
         for button in self.view_group.buttons():
             button.setChecked(button is self._nav_buttons.get(self.view))
         for name, button in self._category_buttons.items():
@@ -537,6 +551,14 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.view == "calendar":
             self.stack.setCurrentIndex(1)
             self._refresh_calendar()
+            return
+        if self.view == "focus":
+            self.stack.setCurrentIndex(3)
+            self.sub_label.setText(tr("focus_total", n=self.task_manager.focus_total()))
+            self.focus_view.set_tasks([t.text for t in self.task_manager.tasks
+                                       if not t.checked])
+            self.focus_view.set_records(self.task_manager.focus_recent(),
+                                        self.task_manager.focus_total())
             return
         if self.view == "stats":
             self.stack.setCurrentIndex(2)

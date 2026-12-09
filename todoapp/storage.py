@@ -258,12 +258,14 @@ class TaskManager:
         self.path = config.data_file("tasks_%s.json" % safe_slug(username))
         self.tasks = []
         self.categories = []
+        self.focus = []          # finished focus sessions: {at, min, task}
         self.load()
 
     def load(self):
         raw = _read_json(self.path, None)
         self.tasks = []
         self.categories = []
+        self.focus = []
         if raw is None:
             return
         if isinstance(raw, list):  # original format
@@ -273,12 +275,14 @@ class TaskManager:
             self.tasks = [Task.from_dict(item) for item in raw.get("tasks", [])
                           if isinstance(item, dict)]
             self.categories = [str(c) for c in raw.get("categories", [])]
+            self.focus = [item for item in raw.get("focus", []) if isinstance(item, dict)]
 
     def save(self):
         _write_json(self.path, {
             "version": 2,
             "tasks": [t.to_dict() for t in self.tasks],
             "categories": self.categories,
+            "focus": self.focus[-400:],
         })
 
     # ---- tasks -----------------------------------------------------------
@@ -421,6 +425,26 @@ class TaskManager:
             "total_done": sum(1 for t in self.tasks if t.checked),
             "total_open": sum(1 for t in self.tasks if not t.checked),
         }
+
+    # ---- focus sessions --------------------------------------------------
+    def add_focus(self, minutes, task_title=""):
+        minutes = max(0, int(minutes))
+        if minutes < 1:
+            return None
+        entry = {
+            "at": datetime.datetime.now().isoformat(timespec="seconds"),
+            "min": minutes,
+            "task": task_title or "",
+        }
+        self.focus.append(entry)
+        self.save()
+        return entry
+
+    def focus_total(self):
+        return sum(int(item.get("min", 0) or 0) for item in self.focus)
+
+    def focus_recent(self, limit=10):
+        return list(reversed(self.focus[-limit:]))
 
     # ---- the home screen's groups ----------------------------------------
     def sorted_tasks(self, tasks, key="date"):

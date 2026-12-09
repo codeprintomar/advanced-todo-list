@@ -151,6 +151,13 @@ def _seed_demo(username="omar", password="demo1234", arabic=False, reset=False):
             # spread the sample work across the month so the calendar has something to show
             task.due = (now.date() + datetime.timedelta(days=(index * 2) - 4)).isoformat()
             tasks.tasks.append(task)
+        # a couple of finished focus sessions, so the focus page has a history to show
+        tasks.focus = [
+            {"at": (now - datetime.timedelta(days=1, hours=2)).isoformat(timespec="seconds"),
+             "min": 45, "task": source[0][0]},
+            {"at": (now - datetime.timedelta(hours=3)).isoformat(timespec="seconds"),
+             "min": 25, "task": source[2][0]},
+        ]
         tasks.save()
     return username, password
 
@@ -246,6 +253,18 @@ def run_selftest(out_dir, username="omar", password="demo1234"):
     main_window._select_view("stats")
     main_window.resize(1180, 760)
     capture(main_window, "08-progress-en-dark.png")
+    main_window._select_view("all")
+
+    # 2e) the focus clock, ticking for real while the shot is taken
+    main_window._select_view("focus")
+    main_window.resize(1180, 760)
+    main_window.focus_view.task_combo.setCurrentIndex(
+        min(1, main_window.focus_view.task_combo.count() - 1))
+    main_window.focus_view.start()
+    main_window.focus_view._seconds = 1525   # a session well under way, so the shot shows the clock at work
+    main_window.focus_view._show_time()
+    capture(main_window, "11-focus-en-dark.png")
+    main_window.focus_view.stop()
     main_window._select_view("all")
 
     # 3) main window, Arabic / daylight (right-to-left, same features)
