@@ -446,6 +446,28 @@ class TaskDetailsDialog(BaseDialog):
 
         self._refresh_reminders()
 
+    # ---- small pieces ----------------------------------------------------
+    def _remove_button(self):
+        palette = theme.palette(self.theme_name)
+        button = QtWidgets.QPushButton("\u00d7")
+        button.setCursor(QtCore.Qt.PointingHandCursor)
+        button.setFixedSize(24, 24)
+        button.setToolTip(tr("delete"))
+        button.setStyleSheet(
+            "QPushButton { color: %s; background: transparent; border: 1px solid %s;"
+            " border-radius: 8px; font-size: 11pt; padding: 0 0 2px 0; }"
+            "QPushButton:hover { color: %s; border-color: %s; }"
+            % (palette["mute"], palette["line"], palette["red"], palette["red"]))
+        return button
+
+    @staticmethod
+    def _reminder_text(raw):
+        try:
+            when = datetime.datetime.strptime(raw, "%Y-%m-%d %H:%M:%S")
+        except (TypeError, ValueError):
+            return str(raw)
+        return when.strftime("%d/%m  %H:%M")
+
     # ---- steps -----------------------------------------------------------
     def _add_step(self):
         entry = self._add_step_row("", False)
@@ -461,8 +483,7 @@ class TaskDetailsDialog(BaseDialog):
         check.setChecked(bool(done))
         edit = QtWidgets.QLineEdit(title)
         edit.setPlaceholderText(tr("det_step_ph"))
-        remove = IconButton("x", self.theme_name, "mute", 14, tr("delete"))
-        remove.setFixedSize(24, 24)
+        remove = self._remove_button()
         line.addWidget(check)
         line.addWidget(edit, 1)
         line.addWidget(remove)
@@ -508,10 +529,9 @@ class TaskDetailsDialog(BaseDialog):
             line = QtWidgets.QHBoxLayout(holder)
             line.setContentsMargins(0, 0, 0, 0)
             line.setSpacing(8)
-            text = QtWidgets.QLabel(raw.replace("T", " ")[:16])
+            text = QtWidgets.QLabel(self._reminder_text(raw))
             text.setObjectName("Muted")
-            remove = IconButton("x", self.theme_name, "mute", 14, tr("delete"))
-            remove.setFixedSize(24, 24)
+            remove = self._remove_button()
             remove.clicked.connect(lambda _=False, r=raw: self._drop_reminder(r))
             line.addWidget(text, 1)
             line.addWidget(remove)
