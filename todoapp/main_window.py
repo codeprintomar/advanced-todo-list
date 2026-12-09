@@ -558,7 +558,7 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         if self.view == "toggl":
             self.stack.setCurrentIndex(4)
-            self.sub_label.setText(tr("toggl_week"))
+            self.sub_label.setText(tr("toggl_sub"))
             self.toggl_page.show_cache()
             return
         if self.view == "focus":

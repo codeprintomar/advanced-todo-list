@@ -113,6 +113,7 @@ STRINGS = {
                        "ضيف أول مهمة تحت وهتلاقيها هنا."),
     "empty_done": ("Nothing finished yet", "مفيش حاجة خلصت لسه"),
     "empty_done_hint": ("Tick a task and it moves here.", "علّم على مهمة وهتنتقل هنا."),
+    "toggl_sub": ("Time from your own Toggl account", "وقتك من حساب توجل بتاعك"),
     "toggl_week": ("This week", "الأسبوع ده"),
     "toggl_month": ("Last 30 days", "آخر 30 يوم"),
     "toggl_by_day": ("BY DAY", "باليوم"),
