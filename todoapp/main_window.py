@@ -7,9 +7,10 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 from . import config, dialogs, export, icons, theme, toggl
 from .i18n import category_label, i18n, tr
 from .storage import Task, TaskManager
-from .widgets import Avatar, EmptyState, IconButton, ProgressRow, SearchField, TaskRow, Toast
+from .widgets import (Avatar, CalendarView, EmptyState, IconButton, ProgressRow,
+                      SearchField, TaskRow, Toast)
 
-VIEWS = ("all", "today", "upcoming", "done", "category")
+VIEWS = ("all", "calendar", "today", "upcoming", "done", "category")
 
 
 class MainWindow(QtWidgets.QMainWindow):
@@ -27,6 +28,15 @@ class MainWindow(QtWidgets.QMainWindow):
         self.view = self.state.get("view", "all")
         self.category = self.state.get("category")
         self.search_text = self.state.get("search", "")
+        cal = self.state.get("cal") or {}
+        _today = datetime.date.today()
+        self.cal_year = int(cal.get("year", _today.year))
+        self.cal_month = int(cal.get("month", _today.month))
+        try:
+            self.cal_selected = datetime.date.fromisoformat(cal.get("selected") or "")
+        except (TypeError, ValueError):
+            self.cal_selected = _today
+        self.pending_due = None
         self._rows = []
 
         self.setWindowTitle("%s · %s" % (tr("app_name"), username))
@@ -102,8 +112,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.view_group.setExclusive(True)
         self._nav_buttons = {}
 
-        for key, icon_name in (("all", "inbox"), ("today", "calendar"),
-                               ("upcoming", "clock"), ("done", "check")):
+        for key, icon_name in (("all", "inbox"), ("calendar", "calendar"),
+                               ("today", "sun"), ("upcoming", "clock"),
+                               ("done", "check")):
             button = self._nav_button(tr("nav_" + key), icon_name)
             button.clicked.connect(lambda _=False, k=key: self._select_view(k))
             self._nav_buttons[key] = button
@@ -273,7 +284,17 @@ class MainWindow(QtWidgets.QMainWindow):
         self.list_layout.setSpacing(8)
         self.list_layout.addStretch(1)
         self.scroll.setWidget(self.list_host)
-        box.addWidget(self.scroll, 1)
+
+        # the month view lives beside the list in a stack, so both keep their place
+        self.calendar = CalendarView(self.theme_name)
+        self.calendar.day_selected.connect(self._on_calendar_day)
+        self.calendar.month_changed.connect(self._on_calendar_month)
+        self.calendar.today_requested.connect(self._on_calendar_today)
+        self.calendar.add_requested.connect(self._on_calendar_add)
+        self.stack = QtWidgets.QStackedWidget()
+        self.stack.addWidget(self.scroll)
+        self.stack.addWidget(self.calendar)
+        box.addWidget(self.stack, 1)
 
         # composer
         composer = QtWidgets.QFrame()
@@ -324,6 +345,8 @@ class MainWindow(QtWidgets.QMainWindow):
             "view": self.view,
             "category": self.category,
             "search": self.search_text,
+            "cal": {"year": self.cal_year, "month": self.cal_month,
+                    "selected": self.cal_selected.isoformat()},
             "size": (self.width(), self.height()),
             "pos": (self.x(), self.y()),
         }
@@ -389,6 +412,12 @@ class MainWindow(QtWidgets.QMainWindow):
         for name, button in self._category_buttons.items():
             button.setChecked(self.view == "category" and name == self.category)
 
+        if self.view == "calendar":
+            self.stack.setCurrentIndex(1)
+            self._refresh_calendar()
+            return
+        self.stack.setCurrentIndex(0)
+
         while self.list_layout.count() > 1:
             item = self.list_layout.takeAt(0)
             widget = item.widget()
@@ -410,6 +439,58 @@ class MainWindow(QtWidgets.QMainWindow):
             self._rows.append(row)
 
     # ------------------------------------------------------------ handlers
+    def _refresh_calendar(self):
+        by_day = {}
+        for task in self.task_manager.tasks:
+            day = task.due_date()
+            if day is not None:
+                by_day.setdefault(day, []).append(task)
+        dots = {}
+        for day, items in by_day.items():
+            dots[day] = [theme.category_color(t.category, self.theme_name) for t in items]
+        self.calendar.set_state(self.cal_year, self.cal_month, self.cal_selected, dots)
+
+        while self.calendar.day_layout.count() > 1:
+            item = self.calendar.day_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+        day_tasks = [t for t in by_day.get(self.cal_selected, [])
+                     if t.matches(self.search_text)]
+        day_tasks.sort(key=lambda t: (t.checked, -t.importance, t.created_at))
+        if not day_tasks:
+            self.calendar.day_layout.insertWidget(
+                0, EmptyState("calendar", tr("cal_none"), tr("cal_none_hint"),
+                              self.theme_name))
+            return
+        for index, task in enumerate(day_tasks):
+            row = TaskRow(task, self.theme_name)
+            row.toggled.connect(self._on_task_toggled)
+            row.delete_requested.connect(self._on_task_delete)
+            row.reminder_requested.connect(self._on_task_reminder)
+            row.rename_requested.connect(self._on_task_rename)
+            self.calendar.day_layout.insertWidget(index, row)
+
+    def _on_calendar_day(self, day):
+        self.cal_selected = day
+        self._refresh()
+
+    def _on_calendar_month(self, year, month):
+        self.cal_year, self.cal_month = int(year), int(month)
+        self._refresh()
+
+    def _on_calendar_today(self):
+        today = datetime.date.today()
+        self.cal_year, self.cal_month = today.year, today.month
+        self.cal_selected = today
+        self._refresh()
+
+    def _on_calendar_add(self, day):
+        self.pending_due = day
+        self.new_task_edit.setFocus()
+        self.toast.show_message(tr("cal_add_day"), self.theme_name)
+
     def _select_view(self, view):
         self.view = view
         self.category = None
@@ -430,7 +511,12 @@ class MainWindow(QtWidgets.QMainWindow):
             return
         level = int(self.importance_combo.currentData() or 0)
         category = self.category_combo.currentData() or "General"
-        self.task_manager.add(Task(text, checked=False, importance=level, category=category))
+        due = self.pending_due
+        if due is None and self.view == "calendar":
+            due = self.cal_selected
+        self.task_manager.add(Task(text, checked=False, importance=level, category=category,
+                                   due=due.isoformat() if due else None))
+        self.pending_due = None
         self.new_task_edit.clear()
         self.importance_combo.setCurrentIndex(0)
         self._refresh()

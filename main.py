@@ -127,11 +127,13 @@ SAMPLE_TASKS_AR = [
 ]
 
 
-def _seed_demo(username="omar", password="demo1234", arabic=False):
+def _seed_demo(username="omar", password="demo1234", arabic=False, reset=False):
     manager = UserManager()
     if not manager.exists(username):
         manager.register(username, password)
     tasks = TaskManager(username)
+    if reset:
+        tasks.tasks = []
     if not tasks.tasks:
         now = datetime.datetime.now()
         source = SAMPLE_TASKS_AR if arabic else SAMPLE_TASKS
@@ -142,6 +144,8 @@ def _seed_demo(username="omar", password="demo1234", arabic=False):
                 task.reminders = [(now + datetime.timedelta(hours=3)).strftime("%Y-%m-%d %H:%M:%S")]
             if index == 4:
                 task.reminders = [(now + datetime.timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S")]
+            # spread the sample work across the month so the calendar has something to show
+            task.due = (now.date() + datetime.timedelta(days=(index * 2) - 4)).isoformat()
             tasks.tasks.append(task)
         tasks.save()
     return username, password
@@ -178,10 +182,15 @@ def run_selftest(out_dir, username="omar", password="demo1234"):
     capture(login, "01-login-en-dark.png")
 
     # 2) main window, English / midnight
-    _seed_demo(username, password, arabic=False)
+    _seed_demo(username, password, arabic=False, reset=True)
     main_window = MainWindow(app, username)
     main_window.resize(1180, 760)   # the proof shows the design size, not the clamp
     capture(main_window, "02-main-en-dark.png")
+
+    # 2b) the same window on the calendar, English / midnight
+    main_window._select_view("calendar")
+    main_window.resize(1180, 760)
+    capture(main_window, "05-calendar-en-dark.png")
     main_window.suppress_quit = True
     main_window.close()
 
@@ -190,10 +199,15 @@ def run_selftest(out_dir, username="omar", password="demo1234"):
     app.settings.set("theme", "light")
     app.apply_style()
     arabic_user = "layla"
-    _seed_demo(arabic_user, password, arabic=True)
+    _seed_demo(arabic_user, password, arabic=True, reset=True)
     arabic_window = MainWindow(app, arabic_user)
     arabic_window.resize(1180, 760)
     capture(arabic_window, "03-main-ar-light.png")
+
+    # 4) calendar, Arabic / daylight
+    arabic_window._select_view("calendar")
+    arabic_window.resize(1180, 760)
+    capture(arabic_window, "06-calendar-ar-light.png")
     arabic_window.suppress_quit = True
     arabic_window.close()
 

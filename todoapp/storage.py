@@ -155,16 +155,18 @@ class UserManager:
 
 class Task:
     __slots__ = ("id", "text", "checked", "importance", "category", "reminders",
-                 "created_at", "completed_at")
+                 "due", "created_at", "completed_at")
 
     def __init__(self, text, checked=False, importance=0, category="General",
-                 reminders=None, id=None, created_at=None, completed_at=None):
+                 reminders=None, id=None, created_at=None, completed_at=None,
+                 due=None):
         self.id = id or uuid.uuid4().hex[:12]
         self.text = text
         self.checked = bool(checked)
         self.importance = int(importance or 0)
         self.category = category or "General"
         self.reminders = list(reminders or [])
+        self.due = due or None
         self.created_at = created_at or datetime.datetime.now().isoformat(timespec="seconds")
         self.completed_at = completed_at
 
@@ -176,6 +178,7 @@ class Task:
             "importance": self.importance,
             "category": self.category,
             "reminders": self.reminders,
+            "due": self.due,
             "created_at": self.created_at,
             "completed_at": self.completed_at,
         }
@@ -192,7 +195,18 @@ class Task:
             data.get("id"),
             data.get("created_at"),
             data.get("completed_at"),
+            data.get("due"),
         )
+
+    def due_date(self):
+        """The day this task belongs to: its own due date, else its first reminder."""
+        if self.due:
+            try:
+                return datetime.date.fromisoformat(str(self.due)[:10])
+            except ValueError:
+                pass
+        stamps = self.reminder_datetimes()
+        return stamps[0].date() if stamps else None
 
     def reminder_datetimes(self):
         out = []
@@ -275,6 +289,13 @@ class TaskManager:
         task.completed_at = (
             datetime.datetime.now().isoformat(timespec="seconds") if checked else None
         )
+        self.save()
+
+    def set_due(self, task_id, day):
+        task = self.by_id(task_id)
+        if not task:
+            return
+        task.due = day.isoformat() if day else None
         self.save()
 
     def add_reminder(self, task_id, when):

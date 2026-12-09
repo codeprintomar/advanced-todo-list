@@ -391,3 +391,16 @@ def apply_theme(app, theme_name, language):
     """Style the whole application (dialogs inherit it)."""
     app.setStyleSheet(stylesheet(theme_name, language))
     app.setFont(app_font(language))
+
+
+CATEGORY_COLORS = ("#0091FF", "#FF709F", "#169790", "#914EFD", "#FF721E",
+                   "#DB3636", "#F4B33F", "#00896C", "#C282FF", "#5C8DFF")
+
+
+def category_color(name, theme_name="dark"):
+    """A stable colour per category name, so calendar dots keep their meaning."""
+    name = (name or "").strip().lower()
+    if not name:
+        return palette(theme_name)["blue"]
+    index = sum((i + 1) * ord(ch) for i, ch in enumerate(name)) % len(CATEGORY_COLORS)
+    return CATEGORY_COLORS[index]

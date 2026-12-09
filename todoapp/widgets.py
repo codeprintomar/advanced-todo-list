@@ -4,7 +4,7 @@ import datetime
 from PyQt5 import QtCore, QtGui, QtWidgets
 
 from . import icons, theme
-from .i18n import category_label, tr
+from .i18n import category_label, i18n, month_name, tr, weekday_names
 
 RADIUS_AVATAR = 0.5
 
@@ -355,3 +355,244 @@ class ProgressRow(QtWidgets.QWidget):
         percent = int(round(100.0 * done / total)) if total else 0
         self.bar.setValue(percent)
         self.caption.setText(tr("progress", done=done, total=total))
+
+class DayCell(QtWidgets.QFrame):
+    """One day in the month grid: the number, plus a dot per task category."""
+
+    clicked = QtCore.pyqtSignal(object)
+
+    def __init__(self, day, theme_name="dark", in_month=True, is_today=False,
+                 is_selected=False, dots=None, parent=None):
+        super().__init__(parent)
+        self.day = day
+        self.theme_name = theme_name
+        self.in_month = in_month
+        self.is_today = is_today
+        self.is_selected = is_selected
+        self.dots = list(dots or [])
+        self.setCursor(QtCore.Qt.PointingHandCursor)
+        self.setMinimumHeight(56)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+        self._build()
+
+    def _build(self):
+        palette = theme.palette(self.theme_name)
+        self.setObjectName("CalDay")
+        layout = QtWidgets.QVBoxLayout(self)
+        layout.setContentsMargins(9, 6, 9, 6)
+        layout.setSpacing(4)
+        self.number = QtWidgets.QLabel(str(self.day.day))
+        self.number.setObjectName("CalDayNumber")
+        layout.addWidget(self.number, 0, QtCore.Qt.AlignTop)
+        dots_row = QtWidgets.QHBoxLayout()
+        dots_row.setContentsMargins(0, 0, 0, 0)
+        dots_row.setSpacing(3)
+        for color in self.dots[:4]:
+            dot = QtWidgets.QLabel()
+            dot.setFixedSize(6, 6)
+            dot.setStyleSheet("background: %s; border-radius: 3px;" % color)
+            dots_row.addWidget(dot)
+        dots_row.addStretch(1)
+        layout.addLayout(dots_row)
+        layout.addStretch(1)
+        self._apply_style()
+
+    def _apply_style(self):
+        palette = theme.palette(self.theme_name)
+        if self.is_selected:
+            background, border, ink = _alpha(palette["blue"], 0.20), palette["blue"], palette["ink"]
+        elif self.is_today:
+            background, border, ink = _alpha(palette["blue"], 0.08), palette["line2"], palette["blue"]
+        elif not self.in_month:
+            background, border, ink = "transparent", "transparent", palette["dim"]
+        else:
+            background, border, ink = palette["card"], palette["line"], palette["mute"]
+        self.setStyleSheet(
+            "QFrame#CalDay { background: %s; border: 1px solid %s; border-radius: 10px; }"
+            "QFrame#CalDay QLabel#CalDayNumber { color: %s; font-size: 9.6pt;"
+            " font-weight: 700; background: transparent; }"
+            % (background, border, ink))
+
+    def mousePressEvent(self, event):
+        self.clicked.emit(self.day)
+        super().mousePressEvent(event)
+
+
+class CalendarView(QtWidgets.QWidget):
+    """A month grid with the chosen day's list beside it."""
+
+    day_selected = QtCore.pyqtSignal(object)
+    month_changed = QtCore.pyqtSignal(int, int)
+    today_requested = QtCore.pyqtSignal()
+    add_requested = QtCore.pyqtSignal(object)
+
+    FIRST_WEEKDAY = 5  # Saturday, the way the week runs in Egypt
+
+    def __init__(self, theme_name="dark", parent=None):
+        super().__init__(parent)
+        self.theme_name = theme_name
+        today = datetime.date.today()
+        self.year = today.year
+        self.month = today.month
+        self.selected = today
+        self._dots = {}
+        self._cells = []
+        self._build()
+
+    # ---------------------------------------------------------------- build
+    def _build(self):
+        palette = theme.palette(self.theme_name)
+        outer = QtWidgets.QHBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(18)
+
+        left = QtWidgets.QVBoxLayout()
+        left.setSpacing(10)
+
+        top = QtWidgets.QHBoxLayout()
+        top.setSpacing(6)
+        self.month_label = QtWidgets.QLabel("")
+        self.month_label.setStyleSheet(
+            "font-size: 13pt; font-weight: 700; color: %s; background: transparent;" % palette["ink"])
+        top.addWidget(self.month_label)
+        top.addStretch(1)
+        back_glyph, on_glyph = ("\u203a", "\u2039") if i18n.is_rtl else ("\u2039", "\u203a")
+        arrow_style = (
+            "QPushButton { color: %s; background: transparent; border: 1px solid %s;"
+            " border-radius: 9px; font-size: 13pt; font-weight: 700; padding: 0 0 3px 0; }"
+            "QPushButton:hover { color: %s; border-color: %s; }"
+            % (palette["mute"], palette["line"], palette["ink"], palette["line2"]))
+        prev_btn = QtWidgets.QPushButton(back_glyph)
+        prev_btn.setToolTip(tr("cal_prev"))
+        prev_btn.setCursor(QtCore.Qt.PointingHandCursor)
+        prev_btn.setFixedSize(30, 30)
+        prev_btn.setStyleSheet(arrow_style)
+        prev_btn.clicked.connect(lambda: self._shift_month(-1))
+        top.addWidget(prev_btn)
+        next_btn = QtWidgets.QPushButton(on_glyph)
+        next_btn.setToolTip(tr("cal_next"))
+        next_btn.setCursor(QtCore.Qt.PointingHandCursor)
+        next_btn.setFixedSize(30, 30)
+        next_btn.setStyleSheet(arrow_style)
+        next_btn.clicked.connect(lambda: self._shift_month(1))
+        top.addWidget(next_btn)
+        today_btn = QtWidgets.QPushButton(tr("cal_today"))
+        today_btn.setCursor(QtCore.Qt.PointingHandCursor)
+        today_btn.setStyleSheet(
+            "QPushButton { color: %s; background: transparent; border: 1px solid %s;"
+            " border-radius: 9px; padding: 6px 12px; font-size: 9pt; font-weight: 600; }"
+            "QPushButton:hover { color: %s; border-color: %s; }"
+            % (palette["mute"], palette["line"], palette["ink"], palette["line2"]))
+        today_btn.clicked.connect(self.today_requested.emit)
+        top.addWidget(today_btn)
+        left.addLayout(top)
+
+        dow = QtWidgets.QHBoxLayout()
+        dow.setSpacing(6)
+        names = weekday_names()
+        for index in range(7):
+            label = QtWidgets.QLabel(names[(self.FIRST_WEEKDAY + index + 1) % 7])
+            label.setAlignment(QtCore.Qt.AlignCenter)
+            label.setStyleSheet("color: %s; font-size: 8.4pt; font-weight: 700;"
+                                " background: transparent;" % palette["dim"])
+            dow.addWidget(label, 1)
+        left.addLayout(dow)
+
+        self.grid = QtWidgets.QGridLayout()
+        self.grid.setSpacing(6)
+        left.addLayout(self.grid, 1)
+        outer.addLayout(left, 3)
+
+        panel = QtWidgets.QVBoxLayout()
+        panel.setSpacing(10)
+        head = QtWidgets.QHBoxLayout()
+        head.setSpacing(8)
+        self.day_label = QtWidgets.QLabel("")
+        self.day_label.setStyleSheet(
+            "font-size: 11pt; font-weight: 700; color: %s; background: transparent;" % palette["ink"])
+        head.addWidget(self.day_label)
+        head.addStretch(1)
+        self.add_btn = QtWidgets.QPushButton(tr("cal_add_day"))
+        self.add_btn.setCursor(QtCore.Qt.PointingHandCursor)
+        self.add_btn.setStyleSheet(
+            "QPushButton { color: %s; background: %s; border: 1px solid %s;"
+            " border-radius: 9px; padding: 6px 12px; font-size: 9pt; font-weight: 600; }"
+            "QPushButton:hover { border-color: %s; }"
+            % (palette["blue"], _alpha(palette["blue"], 0.12), palette["line2"], palette["blue"]))
+        self.add_btn.clicked.connect(lambda: self.add_requested.emit(self.selected))
+        head.addWidget(self.add_btn)
+        panel.addLayout(head)
+
+        self.day_scroll = QtWidgets.QScrollArea()
+        self.day_scroll.setWidgetResizable(True)
+        self.day_scroll.setFrameShape(QtWidgets.QFrame.NoFrame)
+        self.day_scroll.setHorizontalScrollBarPolicy(QtCore.Qt.ScrollBarAlwaysOff)
+        self.day_host = QtWidgets.QWidget()
+        self.day_layout = QtWidgets.QVBoxLayout(self.day_host)
+        self.day_layout.setContentsMargins(0, 0, 6, 0)
+        self.day_layout.setSpacing(8)
+        self.day_layout.addStretch(1)
+        self.day_scroll.setWidget(self.day_host)
+        panel.addWidget(self.day_scroll, 1)
+        outer.addLayout(panel, 2)
+
+    # --------------------------------------------------------------- render
+    def set_state(self, year, month, selected, dots=None):
+        self.year, self.month = int(year), int(month)
+        self.selected = selected
+        if dots is not None:
+            self._dots = dots
+        self._render_grid()
+        self.month_label.setText("%s %d" % (month_name(self.month), self.year))
+        self.day_label.setText(self._day_title(self.selected))
+
+    def _day_title(self, day):
+        names = weekday_names()
+        if day == datetime.date.today():
+            return "%s · %s" % (tr("cal_today"), "%d %s" % (day.day, month_name(day.month)))
+        return "%s %d %s" % (names[(day.weekday() + 1) % 7], day.day, month_name(day.month))
+
+    def _render_grid(self):
+        while self.grid.count():
+            item = self.grid.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.setParent(None)
+        self._cells = []
+        first = datetime.date(self.year, self.month, 1)
+        offset = (first.weekday() - self.FIRST_WEEKDAY) % 7
+        start = first - datetime.timedelta(days=offset)
+        today = datetime.date.today()
+        for index in range(42):
+            day = start + datetime.timedelta(days=index)
+            cell = DayCell(day, self.theme_name,
+                           in_month=(day.month == self.month),
+                           is_today=(day == today),
+                           is_selected=(day == self.selected),
+                           dots=self._dots.get(day, ()))
+            cell.clicked.connect(self._on_day)
+            self.grid.addWidget(cell, index // 7, index % 7)
+            self._cells.append(cell)
+
+    def _on_day(self, day):
+        self.selected = day
+        if day.month != self.month or day.year != self.year:
+            self.year, self.month = day.year, day.month
+            self._render_grid()
+            self.month_label.setText("%s %d" % (month_name(self.month), self.year))
+        else:
+            for cell in self._cells:
+                cell.is_selected = (cell.day == day)
+                cell._apply_style()
+        self.day_label.setText(self._day_title(day))
+        self.day_selected.emit(day)
+
+    def _shift_month(self, delta):
+        month = self.month + delta
+        year = self.year
+        if month < 1:
+            month, year = 12, year - 1
+        elif month > 12:
+            month, year = 1, year + 1
+        self.month_changed.emit(year, month)
+

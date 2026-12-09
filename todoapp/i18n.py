@@ -35,6 +35,14 @@ STRINGS = {
     "nav_today": ("Today", "النهاردة"),
     "nav_upcoming": ("Upcoming", "القادم"),
     "nav_done": ("Completed", "المكتملة"),
+    "nav_calendar": ("Calendar", "التقويم"),
+    "cal_prev": ("Previous month", "الشهر اللي فات"),
+    "cal_next": ("Next month", "الشهر اللي جاي"),
+    "cal_today": ("Today", "النهاردة"),
+    "cal_add_day": ("Add to this day", "إضافة لليوم ده"),
+    "cal_none": ("Nothing on this day", "مفيش حاجة في اليوم ده"),
+    "cal_none_hint": ("Add a task to this day and it shows up here.",
+                      "ضيف مهمة على اليوم ده وهتظهر هنا."),
     "categories": ("Categories", "التصنيفات"),
     "new_category": ("New category", "تصنيف جديد"),
     "category_name": ("Category name", "اسم التصنيف"),
@@ -217,3 +225,25 @@ def category_label(name):
     if name == DEFAULT_CATEGORY:
         return i18n.tr("general")
     return name
+
+
+MONTHS = {
+    "en": ("January", "February", "March", "April", "May", "June", "July",
+           "August", "September", "October", "November", "December"),
+    "ar": ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو",
+           "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"),
+}
+
+WEEKDAYS = {
+    "en": ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"),
+    "ar": ("أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت"),
+}
+
+
+def month_name(month):
+    """1-12 in the active language."""
+    return MONTHS.get(i18n.language, MONTHS["en"])[month - 1]
+
+
+def weekday_names():
+    return WEEKDAYS.get(i18n.language, WEEKDAYS["en"])
