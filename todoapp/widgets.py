@@ -613,3 +613,155 @@ class CalendarView(QtWidgets.QWidget):
             month, year = 1, year + 1
         self.month_changed.emit(year, month)
 
+class WeekBars(QtWidgets.QWidget):
+    """The last seven days, one bar per day, painted."""
+
+    def __init__(self, theme_name="dark", parent=None):
+        super().__init__(parent)
+        self.theme_name = theme_name
+        self.data = []
+        self.setMinimumHeight(150)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+
+    def set_data(self, data):
+        self.data = list(data or [])
+        self.update()
+
+    def paintEvent(self, _event):
+        if not self.data:
+            return
+        palette = theme.palette(self.theme_name)
+        painter = QtGui.QPainter(self)
+        painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
+        width, height = self.width(), self.height()
+        top, bottom = 22, 24
+        peak = max([count for _, count in self.data] + [1])
+        slot = width / float(len(self.data))
+        bar_width = min(40.0, slot * 0.5)
+        names = weekday_names()
+        font = painter.font()
+        font.setPointSizeF(8.0)
+        painter.setFont(font)
+        for index, (day, count) in enumerate(self.data):
+            usable = height - top - bottom
+            bar_height = max(usable * (count / float(peak)), 3.0 if count else 2.0)
+            x = slot * index + (slot - bar_width) / 2.0
+            y = top + usable - bar_height
+            painter.setPen(QtCore.Qt.NoPen)
+            painter.setBrush(QtGui.QColor(palette["blue"] if count else palette["line"]))
+            painter.drawRoundedRect(QtCore.QRectF(x, y, bar_width, bar_height), 6, 6)
+            painter.setPen(QtGui.QColor(palette["mute"] if count else palette["dim"]))
+            painter.drawText(QtCore.QRectF(x - 10, y - 18, bar_width + 20, 14),
+                             QtCore.Qt.AlignCenter, str(count))
+            painter.setPen(QtGui.QColor(palette["dim"]))
+            label = names[(day.weekday() + 1) % 7]
+            painter.drawText(QtCore.QRectF(slot * index, height - bottom + 6, slot, 16),
+                             QtCore.Qt.AlignCenter, label)
+
+
+class Heatmap(QtWidgets.QWidget):
+    """Twelve weeks of finished work, one small square per day."""
+
+    COLUMNS = 12
+
+    def __init__(self, theme_name="dark", parent=None):
+        super().__init__(parent)
+        self.theme_name = theme_name
+        self.data = []
+        self.setMinimumHeight(96)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
+
+    def set_data(self, data):
+        self.data = list(data or [])
+        self.update()
+
+    def paintEvent(self, _event):
+        if not self.data:
+            return
+        palette = theme.palette(self.theme_name)
+        painter = QtGui.QPainter(self)
+        painter.setRenderHint(QtGui.QPainter.Antialiasing, True)
+        rows = 7
+        columns = max(1, (len(self.data) + rows - 1) // rows)
+        gap = 4
+        cell = min((self.width() - gap * (columns - 1)) / float(columns),
+                   (self.height() - gap * (rows - 1)) / float(rows))
+        peak = max([count for _, count in self.data] + [1])
+        base = QtGui.QColor(palette["blue"])
+        for index, (_day, count) in enumerate(self.data):
+            column, row = index // rows, index % rows
+            x = column * (cell + gap)
+            y = row * (cell + gap)
+            if count:
+                colour = QtGui.QColor(base)
+                colour.setAlphaF(0.30 + 0.70 * min(1.0, count / float(peak)))
+            else:
+                colour = QtGui.QColor(palette["line"])
+            painter.setPen(QtCore.Qt.NoPen)
+            painter.setBrush(colour)
+            painter.drawRoundedRect(QtCore.QRectF(x, y, cell, cell), 3, 3)
+
+
+class StatsView(QtWidgets.QWidget):
+    """The progress page: today against the goal, the streak, the week, the run."""
+
+    def __init__(self, theme_name="dark", parent=None):
+        super().__init__(parent)
+        self.theme_name = theme_name
+        self._values = {}
+        self._build()
+
+    def _card(self, key, caption):
+        palette = theme.palette(self.theme_name)
+        card = QtWidgets.QFrame()
+        card.setObjectName("Card")
+        box = QtWidgets.QVBoxLayout(card)
+        box.setContentsMargins(16, 14, 16, 14)
+        box.setSpacing(4)
+        value = QtWidgets.QLabel("0")
+        value.setStyleSheet("font-size: 22pt; font-weight: 700; color: %s;"
+                            " background: transparent;" % palette["ink"])
+        label = QtWidgets.QLabel(caption)
+        label.setStyleSheet("font-size: 9pt; color: %s; background: transparent;"
+                            % palette["dim"])
+        box.addWidget(value)
+        box.addWidget(label)
+        self._values[key] = value
+        return card
+
+    def _section(self, title):
+        palette = theme.palette(self.theme_name)
+        label = QtWidgets.QLabel(title)
+        label.setStyleSheet("font-size: 9pt; font-weight: 700; letter-spacing: 0.6px;"
+                            " color: %s; background: transparent;" % palette["dim"])
+        return label
+
+    def _build(self):
+        outer = QtWidgets.QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(16)
+
+        cards = QtWidgets.QHBoxLayout()
+        cards.setSpacing(12)
+        cards.addWidget(self._card("done_today", tr("stats_done_today")), 1)
+        cards.addWidget(self._card("streak", tr("stats_streak")), 1)
+        cards.addWidget(self._card("total_done", tr("stats_total_done")), 1)
+        cards.addWidget(self._card("total_open", tr("stats_open")), 1)
+        outer.addLayout(cards)
+
+        outer.addWidget(self._section(tr("stats_week")))
+        self.week = WeekBars(self.theme_name)
+        outer.addWidget(self.week, 1)
+
+        outer.addWidget(self._section(tr("stats_heat")))
+        self.heat = Heatmap(self.theme_name)
+        outer.addWidget(self.heat)
+
+    def set_stats(self, stats):
+        self._values["done_today"].setText("%d / %d" % (stats["done_today"], stats["goal"]))
+        self._values["streak"].setText(str(stats["streak"]))
+        self._values["total_done"].setText(str(stats["total_done"]))
+        self._values["total_open"].setText(str(stats["total_open"]))
+        self.week.set_data(stats["week"])
+        self.heat.set_data(stats["heat"])
+

@@ -13,6 +13,7 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 from todoapp import config, theme
 from todoapp.i18n import i18n, tr
 from todoapp.dialogs import TaskDetailsDialog
+from todoapp.storage import Task
 from todoapp.login import LoginWindow
 from todoapp.main_window import MainWindow
 from todoapp.storage import Settings, Task, TaskManager, UserManager
@@ -216,6 +217,28 @@ def run_selftest(out_dir, username="omar", password="demo1234"):
         details_dialog.resize(560, 720)
         capture(details_dialog, "07-details-en-dark.png")
         details_dialog.close()
+
+    # 2d) the progress page, with a few weeks of finished work behind it
+    import random
+    random.seed(7)
+    for back in range(70):
+        for _ in range(random.choice((0, 0, 0, 1, 1, 2))):
+            done_at = datetime.datetime.now() - datetime.timedelta(
+                days=back, hours=random.randint(1, 6))
+            main_window.task_manager.tasks.append(Task(
+                "Finished sample work", checked=True, category="Work",
+                created_at=(done_at - datetime.timedelta(days=1)).isoformat(timespec="seconds"),
+                completed_at=done_at.isoformat(timespec="seconds")))
+    for hours in (2, 5, 7):
+        done_at = datetime.datetime.now() - datetime.timedelta(hours=hours)
+        main_window.task_manager.tasks.append(Task(
+            "Finished sample work", checked=True, category="Study",
+            created_at=done_at.isoformat(timespec="seconds"),
+            completed_at=done_at.isoformat(timespec="seconds")))
+    main_window._select_view("stats")
+    main_window.resize(1180, 760)
+    capture(main_window, "08-progress-en-dark.png")
+    main_window._select_view("all")
 
     # 3) main window, Arabic / daylight (right-to-left, same features)
     app.settings.set("language", "ar")

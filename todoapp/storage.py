@@ -383,6 +383,45 @@ class TaskManager:
         return counts
 
     # ---- derived views ---------------------------------------------------
+    def stats(self, goal=5, today=None):
+        """What the progress page shows: done per day, the run of days, a streak."""
+        today = today or datetime.date.today()
+        done_by_day = {}
+        for task in self.tasks:
+            if not (task.checked and task.completed_at):
+                continue
+            try:
+                day = datetime.date.fromisoformat(str(task.completed_at)[:10])
+            except ValueError:
+                continue
+            done_by_day[day] = done_by_day.get(day, 0) + 1
+        done_today = done_by_day.get(today, 0)
+        week = []
+        for back in range(6, -1, -1):
+            day = today - datetime.timedelta(days=back)
+            week.append((day, done_by_day.get(day, 0)))
+        streak = 0
+        for back in range(400):
+            day = today - datetime.timedelta(days=back)
+            if done_by_day.get(day, 0):
+                streak += 1
+            elif back:
+                break
+        heat = []
+        start = today - datetime.timedelta(days=83)
+        for index in range(84):
+            day = start + datetime.timedelta(days=index)
+            heat.append((day, done_by_day.get(day, 0)))
+        return {
+            "done_today": done_today,
+            "goal": max(1, int(goal or 1)),
+            "week": week,
+            "streak": streak,
+            "heat": heat,
+            "total_done": sum(1 for t in self.tasks if t.checked),
+            "total_open": sum(1 for t in self.tasks if not t.checked),
+        }
+
     def counts(self):
         total = len(self.tasks)
         done = sum(1 for t in self.tasks if t.checked)

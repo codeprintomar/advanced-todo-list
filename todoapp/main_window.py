@@ -8,9 +8,9 @@ from . import config, dialogs, export, icons, quickadd, theme, toggl
 from .i18n import category_label, i18n, tr
 from .storage import Task, TaskManager
 from .widgets import (Avatar, CalendarView, EmptyState, IconButton, ProgressRow,
-                      SearchField, TaskRow, Toast)
+                      SearchField, StatsView, TaskRow, Toast)
 
-VIEWS = ("all", "calendar", "today", "upcoming", "done", "category")
+VIEWS = ("all", "calendar", "stats", "today", "upcoming", "done", "category")
 
 
 class MainWindow(QtWidgets.QMainWindow):
@@ -113,8 +113,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self._nav_buttons = {}
 
         for key, icon_name in (("all", "inbox"), ("calendar", "calendar"),
-                               ("today", "sun"), ("upcoming", "clock"),
-                               ("done", "check")):
+                               ("stats", "target"), ("today", "sun"),
+                               ("upcoming", "clock"), ("done", "check")):
             button = self._nav_button(tr("nav_" + key), icon_name)
             button.clicked.connect(lambda _=False, k=key: self._select_view(k))
             self._nav_buttons[key] = button
@@ -291,9 +291,11 @@ class MainWindow(QtWidgets.QMainWindow):
         self.calendar.month_changed.connect(self._on_calendar_month)
         self.calendar.today_requested.connect(self._on_calendar_today)
         self.calendar.add_requested.connect(self._on_calendar_add)
+        self.stats_view = StatsView(self.theme_name)
         self.stack = QtWidgets.QStackedWidget()
         self.stack.addWidget(self.scroll)
         self.stack.addWidget(self.calendar)
+        self.stack.addWidget(self.stats_view)
         box.addWidget(self.stack, 1)
 
         # composer
@@ -415,6 +417,11 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.view == "calendar":
             self.stack.setCurrentIndex(1)
             self._refresh_calendar()
+            return
+        if self.view == "stats":
+            self.stack.setCurrentIndex(2)
+            self.stats_view.set_stats(self.task_manager.stats(
+                goal=self.settings.get("daily_goal", 5)))
             return
         self.stack.setCurrentIndex(0)
 
