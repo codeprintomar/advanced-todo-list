@@ -34,12 +34,26 @@ ships its own icons and fonts and never calls out to the internet while it runs.
   app is open.
 - **Repeat.** Daily, weekly, monthly or yearly, so the regular things come back
   without being retyped.
-- **Views.** All tasks, Calendar, Today, Upcoming, Completed, and one view per
-  category.
+- **Home screen groups.** Today, Overdue, Upcoming and Done today, each one
+  folds away, with a sort menu (due date, date created, name, manual) and a
+  category chip row that filters the page.
+- **Views.** All tasks, Calendar, Progress, Focus, Toggl time, Today, Upcoming,
+  Completed, and one view per category.
+- **Focus clock.** Start it on a task, pause it, stop it. Sessions of a minute or
+  more are kept with the task name and a running total.
+- **Progress.** A daily goal, the last seven days, a twelve-week heat map, the
+  day streak, and what is still open.
 - **Search.** Matches the text, the category, and `#tags` exactly.
 - **Export.** Excel (styled sheet, frozen header, filters) and PDF. Arabic comes
   out shaped and right to left in both.
-- **Toggl Track.** Opens the Toggl desktop app when you want to time a task.
+- **Toggl Track.** Opens the Toggl desktop app when you want to time a task, and
+  the Toggl page reads your own time entries: totals for today, this week and
+  the last thirty days, by day and by task. Paste an API token in Settings and
+  it is kept in its own file on your machine. Only the time-entry endpoint is
+  used and every report is worked out in the app, so the account's small monthly
+  report allowance is never touched. The free plan allows 30 requests an hour;
+  the page says so plainly when that runs out, shows when it last pulled, and
+  has a manual refresh.
 - **Two themes, two languages.** Midnight (dark navy) and Daylight (light) in
   the CodePrint palette, in English or Arabic, one at a time, with the whole
   window switching direction.

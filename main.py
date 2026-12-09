@@ -267,6 +267,24 @@ def run_selftest(out_dir, username="omar", password="demo1234"):
     main_window.focus_view.stop()
     main_window._select_view("all")
 
+    # 2f) the Toggl page, reading a demo cache (no token, no account, no network)
+    from todoapp import toggl_api
+    demo_now = datetime.datetime.now()
+    demo_entries = []
+    for back, minutes in ((0, 95), (0, 40), (1, 130), (2, 60), (3, 45), (4, 115), (6, 80)):
+        start = (demo_now - datetime.timedelta(days=back)).replace(hour=9, minute=0, second=0)
+        demo_entries.append({"description": "Client site build" if back % 2 else "Invoices and admin",
+                             "start": start.isoformat(), "duration": minutes * 60})
+    toggl_api.write_cache({"fetched_at": demo_now.isoformat(timespec="seconds"),
+                           "entries": demo_entries, "blocked_until": "", "wait_minutes": 15})
+    main_window.toast.hide()
+    main_window._select_view("toggl")
+    main_window.resize(1180, 760)
+    capture(main_window, "12-toggl-en-dark.png")
+    toggl_api.write_cache({"fetched_at": "", "entries": [], "blocked_until": "",
+                           "wait_minutes": 15})
+    main_window._select_view("all")
+
     # 3) main window, Arabic / daylight (right-to-left, same features)
     app.settings.set("language", "ar")
     app.settings.set("theme", "light")

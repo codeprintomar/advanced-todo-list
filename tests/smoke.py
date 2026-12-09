@@ -16,7 +16,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt5 import QtCore, QtWidgets  # noqa: E402
 
 import main as app_main  # noqa: E402
-from todoapp import dialogs, export, storage, theme, toggl  # noqa: E402
+from todoapp import dialogs, export, storage, theme, toggl, toggl_api  # noqa: E402
 from todoapp.i18n import i18n  # noqa: E402
 
 failures = []
@@ -226,6 +226,84 @@ def run():
     window._select_view("focus")
     check("the focus page is showing", window.stack.currentIndex() == 3)
     window._select_view("all")
+
+    # --- toggl reader (no network: the request is swapped for a fake) ------
+    toggl_api.clear_token()
+    toggl_api.write_cache({"fetched_at": "", "entries": [], "blocked_until": "",
+                           "wait_minutes": toggl_api.FIRST_WAIT_MINUTES})
+    check("no token means no pull", toggl_api.has_token() is False)
+    try:
+        toggl_api.refresh(force=True)
+        check("a missing token is reported", False)
+    except toggl_api.TogglError as error:
+        check("a missing token is reported", error.kind == "no_token")
+
+    token_file = toggl_api.save_token("abc123token")
+    check("the token lands in its own file",
+          os.path.basename(token_file) == "toggl_token.txt" and toggl_api.load_token() == "abc123token")
+    if os.name != "nt":
+        check("only this account can read the token file",
+              (os.stat(token_file).st_mode & 0o777) == 0o600,
+              oct(os.stat(token_file).st_mode & 0o777))
+
+    calls = {"n": 0}
+
+    def fake_request(url, token):
+        calls["n"] += 1
+        if token == "expired":
+            raise toggl_api.TogglError("auth", "HTTP 401")
+        return [
+            {"description": "Client site", "start": "2026-12-09T09:00:00+00:00", "duration": 3600},
+            {"description": "Client site", "start": "2026-12-09T13:00:00+00:00", "duration": 1800},
+            {"description": "Invoices", "start": "2026-12-08T10:00:00+00:00", "duration": 900},
+            {"description": "Running now", "start": "2026-12-09T15:00:00+00:00", "duration": -1700000000},
+        ]
+
+    real_request = toggl_api._request
+    toggl_api._request = fake_request
+    cache = toggl_api.refresh(force=True, now=datetime.datetime(2026, 12, 9, 16, 0, 0))
+    check("entries are cached", len(cache["entries"]) == 4)
+    report = toggl_api.summarise(cache["entries"], today=datetime.date(2026, 12, 9))
+    check("the running entry is left out", report["count"] == 3, str(report["count"]))
+    check("today adds up", report["today"] == 5400, str(report["today"]))
+    check("the month adds up", report["total"] == 6300, str(report["total"]))
+    check("the day list is newest first", report["by_day"][0][0] == "2026-12-09")
+    check("the task list is biggest first",
+          report["by_task"][0] == ("Client site", 5400), str(report["by_task"]))
+    check("time reads as hours and minutes",
+          toggl_api.humanise(5400) == "1h 30m", toggl_api.humanise(5400))
+
+    before = calls["n"]
+    toggl_api.refresh(force=False, now=datetime.datetime(2026, 12, 9, 16, 2, 0))
+    check("a fresh cache is reused, not re-fetched", calls["n"] == before)
+
+    toggl_api.save_token("expired")
+    try:
+        toggl_api.refresh(force=True, now=datetime.datetime(2026, 12, 9, 17, 0, 0))
+        check("a refused token is reported", False)
+    except toggl_api.TogglError as error:
+        check("a refused token is reported", error.kind == "auth")
+
+    def fake_rate(url, token):
+        raise toggl_api.TogglError("rate", "HTTP 402")
+
+    toggl_api._request = fake_rate
+    try:
+        toggl_api.refresh(force=True, now=datetime.datetime(2026, 12, 9, 18, 0, 0))
+        check("a 402 is a limit, not a password problem", False)
+    except toggl_api.TogglError as error:
+        check("a 402 is a limit, not a password problem",
+              error.kind == "rate" and error.blocked_minutes >= 1,
+              "%s %s" % (error.kind, error.blocked_minutes))
+    try:
+        toggl_api.refresh(force=True, now=datetime.datetime(2026, 12, 9, 18, 5, 0))
+        check("the wait is respected before asking again", False)
+    except toggl_api.TogglError as error:
+        check("the wait is respected before asking again", error.kind == "rate")
+    toggl_api._request = real_request
+    toggl_api.clear_token()
+    toggl_api.write_cache({"fetched_at": "", "entries": [], "blocked_until": "",
+                           "wait_minutes": toggl_api.FIRST_WAIT_MINUTES})
 
     # --- exports ----------------------------------------------------------
     xlsx = os.path.join(TMP, "tasks.xlsx")

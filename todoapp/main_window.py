@@ -7,6 +7,7 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 from . import config, dialogs, export, icons, quickadd, theme, toggl
 from .i18n import category_label, i18n, tr
 from .storage import Task, TaskManager
+from .toggl_page import TogglPage
 from .widgets import (Avatar, CalendarView, ChipBar, EmptyState, FocusView, IconButton,
                       ProgressRow, SearchField, SectionHeader, StatsView, TaskRow, Toast,
                       set_clock_24h)
@@ -115,7 +116,8 @@ class MainWindow(QtWidgets.QMainWindow):
         self._nav_buttons = {}
 
         for key, icon_name in (("all", "inbox"), ("calendar", "calendar"),
-                               ("stats", "target"), ("focus", "timer"), ("today", "sun"),
+                               ("stats", "target"), ("focus", "timer"),
+                               ("toggl", "clock"), ("today", "sun"),
                                ("upcoming", "clock"), ("done", "check")):
             button = self._nav_button(tr("nav_" + key), icon_name)
             button.clicked.connect(lambda _=False, k=key: self._select_view(k))
@@ -310,10 +312,12 @@ class MainWindow(QtWidgets.QMainWindow):
         self.stack = QtWidgets.QStackedWidget()
         self.focus_view = FocusView(self.theme_name)
         self.focus_view.session_finished.connect(self._on_focus_finished)
+        self.toggl_page = TogglPage(self.theme_name)
         self.stack.addWidget(self.scroll)
         self.stack.addWidget(self.calendar)
         self.stack.addWidget(self.stats_view)
         self.stack.addWidget(self.focus_view)
+        self.stack.addWidget(self.toggl_page)
         box.addWidget(self.stack, 1)
 
         # composer
@@ -538,7 +542,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.progress.set_progress(done, total)
 
         self.chips.setVisible(self.view in ("all", "today", "upcoming", "done"))
-        plain = self.view not in ("calendar", "stats", "focus")
+        plain = self.view not in ("calendar", "stats", "focus", "toggl")
         self.sort_btn.setVisible(plain)
         self.search.setVisible(plain)
         self.export_btn.setVisible(plain)
@@ -551,6 +555,11 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.view == "calendar":
             self.stack.setCurrentIndex(1)
             self._refresh_calendar()
+            return
+        if self.view == "toggl":
+            self.stack.setCurrentIndex(4)
+            self.sub_label.setText(tr("toggl_week"))
+            self.toggl_page.show_cache()
             return
         if self.view == "focus":
             self.stack.setCurrentIndex(3)
@@ -781,6 +790,8 @@ class MainWindow(QtWidgets.QMainWindow):
         dialog.language_changed.connect(self.controller.set_language)
         dialog.theme_changed.connect(self.controller.set_theme)
         dialog.exec_()
+        if dialog.token_saved:
+            self._refresh()      # the Toggl page has to know a token arrived
 
     def _open_profile(self):
         dialog = dialogs.ProfilePicDialog(

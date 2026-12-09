@@ -232,6 +232,25 @@ QComboBox::drop-down {
     subcontrol-position: center right;
 }
 QComboBox::down-arrow { image: url($chevron_path); width: 14px; height: 14px; }
+QSpinBox { padding-right: 30px; }
+QSpinBox::up-button {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 22px;
+    border: none;
+    background: transparent;
+    margin: 5px 4px 0 0;
+}
+QSpinBox::down-button {
+    subcontrol-origin: border;
+    subcontrol-position: bottom right;
+    width: 22px;
+    border: none;
+    background: transparent;
+    margin: 0 4px 5px 0;
+}
+QSpinBox::up-arrow { image: url($chevron_up_path); width: 11px; height: 11px; }
+QSpinBox::down-arrow { image: url($chevron_path); width: 11px; height: 11px; }
 QComboBox QAbstractItemView {
     background: $card;
     border: 1px solid $line;
@@ -374,6 +393,7 @@ def stylesheet(theme_name, language):
     p = palette(theme_name)
     values = dict(p)
     values["chevron_path"] = config.asset("icons", p["chevron"]).replace("\\", "/")
+    values["chevron_up_path"] = config.asset("icons", "chevron-up.svg").replace("\\", "/")
     values["check_path"] = config.asset("icons", "check-white.png").replace("\\", "/")
     qss = _QSS.substitute(values)
     if language == "ar":
