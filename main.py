@@ -12,7 +12,7 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 
 from todoapp import config, theme
 from todoapp.i18n import i18n, tr
-from todoapp.dialogs import TaskDetailsDialog
+from todoapp.dialogs import SettingsDialog, TaskDetailsDialog
 from todoapp.storage import Task
 from todoapp.login import LoginWindow
 from todoapp.main_window import MainWindow
@@ -217,6 +217,12 @@ def run_selftest(out_dir, username="omar", password="demo1234"):
         details_dialog.resize(560, 720)
         capture(details_dialog, "07-details-en-dark.png")
         details_dialog.close()
+
+    # 2c2) the settings, where the week start, the daily goal and the clock live
+    settings_dialog = SettingsDialog(app.settings, main_window)
+    settings_dialog.resize(520, 560)
+    capture(settings_dialog, "10-settings-en-dark.png")
+    settings_dialog.close()
 
     # 2d) the progress page, with a few weeks of finished work behind it
     import random
