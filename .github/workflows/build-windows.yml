@@ -47,12 +47,12 @@ jobs:
           "{0} - {1:N1} MB" -f $exe.Name, ($exe.Length / 1MB)
           if ($exe.Length -lt 10MB) { throw "executable is suspiciously small" }
 
-      - name: Show the largest bundled files
+      - name: Record the largest bundled files
         continue-on-error: true
         shell: bash
         run: |
-          pyi-archive_viewer -l dist/AdvancedTodoList.exe \
-            | awk '{print $1, $2, $3}' | sort -k3 -n -r | head -12
+          pyi-archive_viewer -l dist/AdvancedTodoList.exe > sizes.txt || true
+          sort -k3 -n -r sizes.txt | head -15 || true
 
       - name: Launch the EXE and render its screens
         shell: pwsh
@@ -129,6 +129,6 @@ jobs:
           cp dist/AdvancedTodoList.exe ./AdvancedTodoList.exe
           git checkout --orphan artifact-build
           git rm -r --cached . > /dev/null
-          git add -f AdvancedTodoList.exe
+          git add -f AdvancedTodoList.exe sizes.txt
           git commit -m "Windows executable from build ${{ github.run_number }}"
           git push --force origin artifact-build
