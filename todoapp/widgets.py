@@ -130,6 +130,90 @@ class Avatar(QtWidgets.QLabel):
         self.setPixmap(pm)
 
 
+class SectionHeader(QtWidgets.QFrame):
+    """The fold-away title bar that sits above each group on the home screen."""
+
+    toggled = QtCore.pyqtSignal(str)
+
+    def __init__(self, key, title, count, collapsed=False, theme_name="dark", parent=None):
+        super().__init__(parent)
+        self.key = key
+        self.theme_name = theme_name
+        self.collapsed = bool(collapsed)
+        palette = theme.palette(theme_name)
+        self.setObjectName("SectionHeader")
+        self.setCursor(QtCore.Qt.PointingHandCursor)
+        self.setStyleSheet(
+            "QFrame#SectionHeader { background: transparent; border: none; }"
+            "QFrame#SectionHeader:hover QLabel#SectionName { color: %s; }"
+            % palette["blue"])
+        row = QtWidgets.QHBoxLayout(self)
+        row.setContentsMargins(4, 6, 4, 4)
+        row.setSpacing(8)
+
+        self.arrow = QtWidgets.QLabel("▸" if self.collapsed else "▾")
+        self.arrow.setStyleSheet("color: %s; font-size: 9pt;" % palette["dim"])
+        row.addWidget(self.arrow)
+
+        self.name_label = QtWidgets.QLabel(title)
+        self.name_label.setObjectName("SectionName")
+        self.name_label.setStyleSheet(
+            "color: %s; font-size: 9pt; font-weight: 700; letter-spacing: 0.6px;"
+            % palette["mute"])
+        row.addWidget(self.name_label)
+
+        self.count_label = QtWidgets.QLabel("(%d)" % count)
+        self.count_label.setStyleSheet("color: %s; font-size: 9pt;" % palette["dim"])
+        row.addWidget(self.count_label)
+        row.addStretch(1)
+
+    def mousePressEvent(self, event):
+        if event.button() == QtCore.Qt.LeftButton:
+            self.toggled.emit(self.key)
+        super().mousePressEvent(event)
+
+
+class ChipBar(QtWidgets.QWidget):
+    """The category filter row: All, then one chip per category."""
+
+    changed = QtCore.pyqtSignal(str)
+
+    def __init__(self, names, current="all", theme_name="dark", parent=None):
+        super().__init__(parent)
+        self.theme_name = theme_name
+        self._buttons = {}
+        row = QtWidgets.QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(8)
+        for name in ["all"] + [n for n in names if n != "all"]:
+            button = QtWidgets.QPushButton(
+                tr("chip_all") if name == "all" else category_label(name))
+            button.setCursor(QtCore.Qt.PointingHandCursor)
+            button.setCheckable(True)
+            button.setChecked(name == current)
+            button.clicked.connect(lambda _=False, value=name: self.changed.emit(value))
+            row.addWidget(button)
+            self._buttons[name] = button
+        row.addStretch(1)
+        self.set_current(current)
+
+    def set_current(self, current):
+        palette = theme.palette(self.theme_name)
+        for name, button in self._buttons.items():
+            button.setChecked(name == current)
+            if name == current:
+                button.setStyleSheet(
+                    "QPushButton { background: %s; color: #FFFFFF; border: 1px solid %s;"
+                    " border-radius: 11px; padding: 4px 12px; font-size: 9pt;"
+                    " font-weight: 600; }" % (palette["blue"], palette["blue"]))
+            else:
+                button.setStyleSheet(
+                    "QPushButton { background: transparent; color: %s; border: 1px solid %s;"
+                    " border-radius: 11px; padding: 4px 12px; font-size: 9pt; }"
+                    "QPushButton:hover { color: %s; border-color: %s; }"
+                    % (palette["mute"], palette["line"], palette["ink"], palette["line2"]))
+
+
 class TaskRow(QtWidgets.QFrame):
     """One task: tick box, title, meta chips and the row's own actions."""
 

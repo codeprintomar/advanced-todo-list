@@ -7,8 +7,8 @@ from PyQt5 import QtCore, QtGui, QtWidgets
 from . import config, dialogs, export, icons, quickadd, theme, toggl
 from .i18n import category_label, i18n, tr
 from .storage import Task, TaskManager
-from .widgets import (Avatar, CalendarView, EmptyState, IconButton, ProgressRow,
-                      SearchField, StatsView, TaskRow, Toast, set_clock_24h)
+from .widgets import (Avatar, CalendarView, ChipBar, EmptyState, IconButton, ProgressRow,
+                      SearchField, SectionHeader, StatsView, TaskRow, Toast, set_clock_24h)
 
 VIEWS = ("all", "calendar", "stats", "today", "upcoming", "done", "category")
 
@@ -28,6 +28,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.view = self.state.get("view", "all")
         self.category = self.state.get("category")
         self.search_text = self.state.get("search", "")
+        self.cat_filter = self.state.get("cat_filter", "all")
         cal = self.state.get("cal") or {}
         _today = datetime.date.today()
         self.cal_year = int(cal.get("year", _today.year))
@@ -251,6 +252,14 @@ class MainWindow(QtWidgets.QMainWindow):
         self.export_btn.clicked.connect(self._show_export_menu)
         header.addWidget(self.export_btn)
 
+        self.sort_btn = QtWidgets.QPushButton(tr("sort_by"))
+        self.sort_btn.setObjectName("GhostButton")
+        self.sort_btn.setCursor(QtCore.Qt.PointingHandCursor)
+        self.sort_btn.setIcon(icons.icon("sort", palette["mute"], 15))
+        self.sort_btn.setStyleSheet("padding: 7px 13px; font-size: 9pt;")
+        self.sort_btn.clicked.connect(self._show_sort_menu)
+        header.addWidget(self.sort_btn)
+
         toggl_btn = IconButton("timer", self.theme_name, "mute", 17, tr("toggl_open"))
         toggl_btn.clicked.connect(self._open_toggl)
         header.addWidget(toggl_btn)
@@ -293,6 +302,10 @@ class MainWindow(QtWidgets.QMainWindow):
         self.calendar.today_requested.connect(self._on_calendar_today)
         self.calendar.add_requested.connect(self._on_calendar_add)
         self.stats_view = StatsView(self.theme_name)
+        self.chips = ChipBar(self.task_manager.category_names(), self.cat_filter,
+                             self.theme_name)
+        self.chips.changed.connect(self._on_cat_filter)
+        box.addWidget(self.chips)
         self.stack = QtWidgets.QStackedWidget()
         self.stack.addWidget(self.scroll)
         self.stack.addWidget(self.calendar)
@@ -348,6 +361,7 @@ class MainWindow(QtWidgets.QMainWindow):
             "view": self.view,
             "category": self.category,
             "search": self.search_text,
+            "cat_filter": self.cat_filter,
             "cal": {"year": self.cal_year, "month": self.cal_month,
                     "selected": self.cal_selected.isoformat()},
             "size": (self.width(), self.height()),
@@ -358,6 +372,13 @@ class MainWindow(QtWidgets.QMainWindow):
         return theme.palette(self.theme_name)
 
     def _visible_tasks(self):
+        sort = self.settings.get("sort", "date")
+        if self.view == "all":
+            buckets = self.task_manager.buckets(
+                sort=sort, category=self.cat_filter, query=self.search_text)
+            return (buckets["prev"] + buckets["today"] + buckets["future"]
+                    + buckets["done_today"])
+
         tasks = list(self.task_manager.tasks)
         if self.view == "done":
             tasks = [t for t in tasks if t.checked]
@@ -376,9 +397,8 @@ class MainWindow(QtWidgets.QMainWindow):
 
         if self.view != "done":
             tasks = [t for t in tasks if not t.checked] + [t for t in tasks if t.checked]
-        tasks.sort(key=lambda t: (t.checked, -t.importance, t.created_at), reverse=False)
         tasks = [t for t in tasks if t.matches(self.search_text)]
-        return tasks
+        return self.task_manager.sorted_tasks(tasks, sort)
 
     def _view_title(self):
         if self.view == "category" and self.category:
@@ -392,6 +412,9 @@ class MainWindow(QtWidgets.QMainWindow):
         if self.view == "category" and self.category:
             return EmptyState("folder", tr("empty_category", name=self.category),
                               tr("empty_category_hint"), self.theme_name)
+        if self.view == "all" and self.cat_filter != "all":
+            return EmptyState("folder", tr("empty_category", name=self.cat_filter),
+                              tr("empty_category_hint"), self.theme_name)
         mapping = {
             "today": ("calendar", "empty_today", "empty_today_hint"),
             "upcoming": ("clock", "empty_upcoming", "empty_upcoming_hint"),
@@ -400,6 +423,99 @@ class MainWindow(QtWidgets.QMainWindow):
         }
         icon_name, title_key, hint_key = mapping.get(self.view, mapping["all"])
         return EmptyState(icon_name, tr(title_key), tr(hint_key), self.theme_name)
+
+    # ------------------------------------------------------------- home groups
+    def _task_row(self, task):
+        row = TaskRow(task, self.theme_name)
+        row.toggled.connect(self._on_task_toggled)
+        row.details_requested.connect(self._on_task_details)
+        row.delete_requested.connect(self._on_task_delete)
+        row.reminder_requested.connect(self._on_task_reminder)
+        row.rename_requested.connect(self._on_task_rename)
+        self._rows.append(row)
+        return row
+
+    def _render_buckets(self):
+        """The home screen: overdue, today, upcoming and what got finished today."""
+        palette = self._palette()
+        buckets = self.task_manager.buckets(
+            sort=self.settings.get("sort", "date"),
+            category=self.cat_filter,
+            query=self.search_text)
+        collapsed = dict(self.settings.get("collapsed") or {})
+        open_total = sum(len(buckets[k]) for k in ("prev", "today", "future"))
+        done_today = buckets["done_today"]
+
+        if not open_total and not done_today:
+            self.list_layout.insertWidget(0, self._empty_state())
+            return
+
+        index = 0
+        for key, title_key in (("today", "sec_today"), ("prev", "sec_prev"),
+                               ("future", "sec_future")):
+            items = buckets[key]
+            if key != "today" and not items:
+                continue
+            header = SectionHeader(key, tr(title_key), len(items),
+                                   bool(collapsed.get(key)), self.theme_name)
+            header.toggled.connect(self._toggle_section)
+            self.list_layout.insertWidget(index, header)
+            index += 1
+            if collapsed.get(key):
+                continue
+            if not items:
+                note = QtWidgets.QLabel(tr("sec_nothing_today"))
+                note.setStyleSheet("color: %s; font-size: 9pt; padding: 2px 4px 8px 24px;"
+                                   % palette["dim"])
+                self.list_layout.insertWidget(index, note)
+                index += 1
+                continue
+            for task in items:
+                self.list_layout.insertWidget(index, self._task_row(task))
+                index += 1
+
+        if done_today:
+            header = SectionHeader("done_today", tr("sec_done_today"), len(done_today),
+                                   bool(collapsed.get("done_today")), self.theme_name)
+            header.toggled.connect(self._toggle_section)
+            self.list_layout.insertWidget(index, header)
+            index += 1
+            if not collapsed.get("done_today"):
+                for task in done_today:
+                    self.list_layout.insertWidget(index, self._task_row(task))
+                    index += 1
+
+    def _toggle_section(self, key):
+        collapsed = dict(self.settings.get("collapsed") or {})
+        collapsed[key] = not collapsed.get(key, False)
+        self.settings.set("collapsed", collapsed)
+        self._refresh()
+
+    def _on_cat_filter(self, name):
+        self.cat_filter = name
+        self.chips.set_current(name)
+        self._refresh()
+
+    def _show_sort_menu(self):
+        palette = self._palette()
+        menu = QtWidgets.QMenu(self)
+        menu.setStyleSheet(
+            "QMenu { background: %s; color: %s; border: 1px solid %s; border-radius: 10px;"
+            " padding: 6px; }"
+            "QMenu::item { padding: 6px 18px; border-radius: 6px; }"
+            "QMenu::item:selected { background: %s; color: %s; }"
+            % (palette["card"], palette["ink"], palette["line"], palette["blue"], "#FFFFFF"))
+        current = self.settings.get("sort", "date")
+        for key in ("date", "created", "alpha", "manual"):
+            action = menu.addAction(tr("sort_" + key))
+            action.setCheckable(True)
+            action.setChecked(key == current)
+            action.triggered.connect(lambda _=False, value=key: self._set_sort(value))
+        menu.exec_(self.sort_btn.mapToGlobal(self.sort_btn.rect().bottomLeft()))
+
+    def _set_sort(self, key):
+        self.settings.set("sort", key)
+        self._refresh()
 
     # ------------------------------------------------------------- refresh
     def _refresh(self):
@@ -411,6 +527,8 @@ class MainWindow(QtWidgets.QMainWindow):
                                            tr("progress", done=done, total=total)))
         self.progress.set_progress(done, total)
 
+        self.chips.setVisible(self.view in ("all", "today", "upcoming", "done"))
+        self.sort_btn.setVisible(self.view not in ("calendar", "stats"))
         for button in self.view_group.buttons():
             button.setChecked(button is self._nav_buttons.get(self.view))
         for name, button in self._category_buttons.items():
@@ -434,19 +552,16 @@ class MainWindow(QtWidgets.QMainWindow):
                 widget.deleteLater()
         self._rows = []
 
+        if self.view == "all" and not self.search_text:
+            self._render_buckets()
+            return
+
         if not visible:
             self.list_layout.insertWidget(0, self._empty_state())
             return
 
         for index, task in enumerate(visible):
-            row = TaskRow(task, self.theme_name)
-            row.toggled.connect(self._on_task_toggled)
-            row.details_requested.connect(self._on_task_details)
-            row.delete_requested.connect(self._on_task_delete)
-            row.reminder_requested.connect(self._on_task_reminder)
-            row.rename_requested.connect(self._on_task_rename)
-            self.list_layout.insertWidget(index, row)
-            self._rows.append(row)
+            self.list_layout.insertWidget(index, self._task_row(task))
 
     # ------------------------------------------------------------ handlers
     def _refresh_calendar(self):

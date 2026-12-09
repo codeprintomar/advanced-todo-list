@@ -142,6 +142,8 @@ def _seed_demo(username="omar", password="demo1234", arabic=False, reset=False):
         for index, (text, importance, category, _tags) in enumerate(source):
             task = Task(text, checked=index in (3, 6), importance=importance,
                         category=category)
+            if task.checked:   # so the home screen has a "done today" group to show
+                task.completed_at = now.isoformat(timespec="seconds")
             if index == 1:
                 task.reminders = [(now + datetime.timedelta(hours=3)).strftime("%Y-%m-%d %H:%M:%S")]
             if index == 4:

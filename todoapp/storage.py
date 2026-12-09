@@ -422,6 +422,53 @@ class TaskManager:
             "total_open": sum(1 for t in self.tasks if not t.checked),
         }
 
+    # ---- the home screen's groups ----------------------------------------
+    def sorted_tasks(self, tasks, key="date"):
+        """Order a list the way the person picked in settings."""
+        items = list(tasks)
+        if key == "alpha":
+            items.sort(key=lambda t: (t.text or "").lower())
+        elif key == "created":
+            items.sort(key=lambda t: t.created_at or "", reverse=True)
+        elif key == "manual":
+            positions = {id(t): index for index, t in enumerate(self.tasks)}
+            items.sort(key=lambda t: positions.get(id(t), 0))
+        else:
+            def stamp(task):
+                day = task.due_date()
+                if day is None:
+                    return (task.checked, "9999-12-31 00:00", -task.importance,
+                            task.created_at or "")
+                reminder = task.next_reminder()
+                clock = reminder.strftime("%H:%M") if reminder and reminder.date() == day else "00:00"
+                return (task.checked, day.isoformat() + " " + clock, -task.importance,
+                        task.created_at or "")
+            items.sort(key=stamp)
+        return items
+
+    def buckets(self, today=None, sort="date", category=None, query=""):
+        """Overdue / today / upcoming / finished today, for the home screen."""
+        today = today or datetime.date.today()
+        wanted = category if category and category != "all" else None
+        tasks = [t for t in self.tasks
+                 if (wanted is None or t.category == wanted) and t.matches(query)]
+        open_tasks = [t for t in tasks if not t.checked]
+
+        def day_of(task):
+            return task.due_date()
+
+        previous = [t for t in open_tasks if day_of(t) and day_of(t) < today]
+        current = [t for t in open_tasks if not day_of(t) or day_of(t) == today]
+        later = [t for t in open_tasks if day_of(t) and day_of(t) > today]
+        done_today = [t for t in tasks
+                      if t.checked and str(t.completed_at or "")[:10] == today.isoformat()]
+        return {
+            "prev": self.sorted_tasks(previous, sort),
+            "today": self.sorted_tasks(current, sort),
+            "future": self.sorted_tasks(later, sort),
+            "done_today": self.sorted_tasks(done_today, sort),
+        }
+
     def counts(self):
         total = len(self.tasks)
         done = sum(1 for t in self.tasks if t.checked)
@@ -439,6 +486,8 @@ class Settings:
         "first_weekday": 5,   # Saturday, the way the week runs in Egypt
         "daily_goal": 5,
         "clock_24h": True,
+        "sort": "date",       # date | created | alpha | manual
+        "collapsed": {},      # which home sections are folded shut
     }
 
     def __init__(self):

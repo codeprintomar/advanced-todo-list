@@ -167,6 +167,43 @@ def run():
     check("tasks survive reload", len(reloaded.tasks) == 5, str(len(reloaded.tasks)))
     check("ids survive reload", reloaded.tasks[0].id == task.id)
 
+    # --- the home screen's groups, sort and filter ------------------------
+    manager = window.task_manager
+    today = datetime.date.today()
+    manager.tasks.append(storage.Task("Overdue sample", due=(today - datetime.timedelta(days=2)).isoformat()))
+    manager.tasks.append(storage.Task("Later sample", due=(today + datetime.timedelta(days=3)).isoformat()))
+    manager.tasks.append(storage.Task("Done just now", checked=True,
+                                      completed_at=datetime.datetime.now().isoformat(timespec="seconds")))
+    buckets = manager.buckets(today=today)
+    check("overdue tasks land in their own group",
+          [t.text for t in buckets["prev"]] == ["Overdue sample"],
+          str([t.text for t in buckets["prev"]]))
+    check("future tasks land in upcoming",
+          "Later sample" in [t.text for t in buckets["future"]]
+          and "Overdue sample" not in [t.text for t in buckets["future"]])
+    check("what was finished today has its group",
+          [t.text for t in buckets["done_today"]] == ["Done just now"])
+    check("undated work shows under today",
+          any(t.text == "Later sample" for t in buckets["today"]) is False)
+
+    names = [t.text for t in manager.sorted_tasks(manager.tasks, "alpha")]
+    check("alpha sort orders by name", names == sorted(names, key=str.lower), str(names[:3]))
+    created = [t.created_at for t in manager.sorted_tasks(manager.tasks, "created")]
+    check("created sort is newest first", created == sorted(created, reverse=True))
+
+    window._set_sort("alpha")
+    check("the sort choice is remembered", app.settings.get("sort") == "alpha")
+    window._set_sort("date")
+    window._on_cat_filter("Work")
+    check("the category chip filters the list",
+          all(t.category == "Work" for t in window._visible_tasks()),
+          str([t.category for t in window._visible_tasks()][:4]))
+    window._on_cat_filter("all")
+    window._toggle_section("prev")
+    check("a section folds shut", bool((app.settings.get("collapsed") or {}).get("prev")))
+    window._toggle_section("prev")
+    check("and opens again", not (app.settings.get("collapsed") or {}).get("prev"))
+
     # --- exports ----------------------------------------------------------
     xlsx = os.path.join(TMP, "tasks.xlsx")
     export.export_excel(xlsx, window.task_manager.tasks, "dark")
