@@ -45,6 +45,15 @@ a = Analysis(
     noarchive=False,
 )
 
+# The software OpenGL fallback DLL is ~19 MB and Qt widgets never need it on a
+# machine with any working GL/D3D path: ANGLE (libEGL/libGLESv2) and
+# d3dcompiler_47 stay in the bundle. Dropping it keeps the download small.
+_drop_binaries = ("opengl32sw",)
+a.binaries = [
+    b for b in a.binaries
+    if not any(d in b[0].lower() for d in _drop_binaries)
+]
+
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 
 exe = EXE(
