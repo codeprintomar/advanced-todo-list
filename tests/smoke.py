@@ -1,0 +1,171 @@
+"""Headless smoke test: exercises the real windows without a display.
+
+    QT_QPA_PLATFORM=offscreen python tests/smoke.py
+"""
+import datetime
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+TMP = tempfile.mkdtemp(prefix="atodo-smoke-")
+os.environ["ATODO_DATA_DIR"] = TMP
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PyQt5 import QtCore, QtWidgets  # noqa: E402
+
+import main as app_main  # noqa: E402
+from todoapp import dialogs, export, storage, theme, toggl  # noqa: E402
+from todoapp.i18n import i18n  # noqa: E402
+
+failures = []
+
+
+def check(label, condition, detail=""):
+    if condition:
+        print("  ok   %s" % label)
+    else:
+        print("  FAIL %s %s" % (label, detail))
+        failures.append(label)
+
+
+def run():
+    qapp = app_main.build_qapplication(["smoke"])
+    app = app_main.App(qapp)
+
+    # --- accounts ---------------------------------------------------------
+    ok, key = app.user_manager.register("tester", "secret1")
+    check("register new account", ok, key)
+    ok, key = app.user_manager.register("tester", "secret1")
+    check("duplicate username rejected", not ok and key == "err_user_exists", key)
+    ok, key = app.user_manager.login("tester", "secret1")
+    check("login with right password", ok, key)
+    ok, key = app.user_manager.login("tester", "wrong")
+    check("login with wrong password fails", not ok and key == "err_bad_password", key)
+    ok, key = app.user_manager.login("nobody", "x")
+    check("unknown user fails", not ok and key == "err_no_user", key)
+    check("password is hashed on disk",
+          "secret1" not in open(os.path.join(TMP, "users.json")).read())
+
+    # --- login window flow -------------------------------------------------
+    login = app_main.LoginWindow(app)
+    login.username_edit.setText("tester")
+    login.password_edit.setText("secret1")
+    app.window = login
+    login._submit()
+    check("login window opens main window", isinstance(app.window, app_main.MainWindow))
+    window = app.window
+
+    # --- tasks ------------------------------------------------------------
+    window.new_task_edit.setText("Write the smoke test")
+    window.importance_combo.setCurrentIndex(3)
+    window._add_task()
+    check("task added", len(window.task_manager.tasks) == 1)
+    task = window.task_manager.tasks[0]
+    check("importance stored", task.importance == 3)
+    check("default category is General", task.category == "General")
+
+    window.new_task_edit.setText("Tagged task #urgent")
+    window._add_task()
+    window.search.setText("#urgent")
+    check("hashtag search filters", len(window._visible_tasks()) == 1)
+    window.search.setText("smoke")
+    check("text search filters", len(window._visible_tasks()) == 1)
+    window.search.setText("")
+    check("clearing search shows all", len(window._visible_tasks()) == 2)
+
+    window._on_task_toggled(task.id, True)
+    check("task marked done", window.task_manager.by_id(task.id).checked)
+    check("done task keeps completed_at", bool(window.task_manager.by_id(task.id).completed_at))
+    window._select_view("done")
+    check("completed view shows it", len(window._visible_tasks()) == 1)
+    window._select_view("all")
+
+    # reminders
+    when = datetime.datetime.now() + datetime.timedelta(minutes=30)
+    window.task_manager.add_reminder(task.id, when)
+    check("reminder stored", len(window.task_manager.by_id(task.id).reminders) == 1)
+    window.task_manager.tasks[1].reminders = [
+        (datetime.datetime.now() - datetime.timedelta(minutes=1)).strftime("%Y-%m-%d %H:%M:%S")]
+    window.task_manager.save()
+    notified = []
+    window._notify = lambda title, body: notified.append((title, body))
+    window._check_reminders()
+    check("due reminder fires and is cleared",
+          len(notified) == 1 and not window.task_manager.tasks[1].reminders)
+
+    # categories
+    window.task_manager.add_category("Errands")
+    check("category added", "Errands" in window.task_manager.category_names())
+    window._select_category("Errands")
+    check("category view is empty", window._visible_tasks() == [])
+    window._select_view("all")
+
+    # persistence round-trip
+    reloaded = storage.TaskManager("tester")
+    check("tasks survive reload", len(reloaded.tasks) == 2)
+    check("ids survive reload", reloaded.tasks[0].id == task.id)
+
+    # --- exports ----------------------------------------------------------
+    xlsx = os.path.join(TMP, "tasks.xlsx")
+    export.export_excel(xlsx, window.task_manager.tasks, "dark")
+    check("excel file written", os.path.getsize(xlsx) > 3000)
+
+    pdf = os.path.join(TMP, "tasks-en.pdf")
+    export.export_pdf(pdf, window.task_manager.tasks, "tester", "dark")
+    check("pdf file written (en)", os.path.getsize(pdf) > 1000)
+
+    i18n.set("ar")
+    pdf_ar = os.path.join(TMP, "tasks-ar.pdf")
+    export.export_pdf(pdf_ar, window.task_manager.tasks, "tester", "light")
+    check("pdf file written (ar)", os.path.getsize(pdf_ar) > 1000)
+    i18n.set("en")
+
+    # --- dialogs build without a display ----------------------------------
+    reminder = dialogs.ReminderDialog(None, "dark")
+    reminder._apply_quick("tomorrow")
+    check("reminder dialog returns a datetime",
+          isinstance(reminder.get_datetime(), datetime.datetime))
+    settings_dialog = dialogs.SettingsDialog(app.settings)
+    check("settings dialog builds", settings_dialog is not None)
+    confirm = dialogs.ConfirmDialog(None, "Delete", "Body", "Delete", "dark")
+    check("confirm dialog builds", confirm is not None)
+
+    # --- theme / language rebuild ----------------------------------------
+    app.set_theme("light")
+    check("theme switch keeps a main window", isinstance(app.window, app_main.MainWindow))
+    check("theme persisted", app.settings.get("theme") == "light")
+    app.set_language("ar")
+    check("language switch keeps the window", isinstance(app.window, app_main.MainWindow))
+    check("rtl applied", qapp.layoutDirection() == QtCore.Qt.RightToLeft)
+    app.set_language("en")
+
+    # --- toggl ------------------------------------------------------------
+    check("toggl search returns a list", isinstance(toggl.candidate_paths(), list))
+    if os.name != "nt":
+        check("toggl absent on linux", toggl.find_toggl() is None)
+
+    # --- profile picture --------------------------------------------------
+    from PyQt5 import QtGui
+    image = QtGui.QImage(40, 40, QtGui.QImage.Format_RGB32)
+    image.fill(QtGui.QColor("#1E90FF"))
+    source = os.path.join(TMP, "me.png")
+    image.save(source)
+    saved = app.user_manager.set_profile_pic("tester", source)
+    check("profile picture copied into data folder",
+          saved and os.path.exists(saved) and TMP in saved)
+    check("profile picture recorded", app.user_manager.avatar_path("tester") == saved)
+
+    window.suppress_quit = True
+    window.close()
+    print()
+    if failures:
+        print("%d failure(s): %s" % (len(failures), ", ".join(failures)))
+        return 1
+    print("all checks passed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(run())

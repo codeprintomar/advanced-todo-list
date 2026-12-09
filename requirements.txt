@@ -1,0 +1,5 @@
+# Runtime dependencies of Advanced To-Do List.
+PyQt5==5.15.11
+bcrypt==4.2.1
+openpyxl==3.1.5
+plyer==2.1.0

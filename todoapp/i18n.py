@@ -1,0 +1,219 @@
+"""Every string the interface shows, in English and Arabic.
+
+One language is active at a time and nothing is mixed: when Arabic is chosen
+the whole window (including its direction) is Arabic.
+"""
+
+LANGUAGES = ("en", "ar")
+
+LANGUAGE_LABELS = {"en": "English", "ar": "العربية"}
+
+STRINGS = {
+    # ---- shell / branding
+    "app_name": ("Advanced To-Do List", "قائمة المهام المتقدمة"),
+    "tagline": ("Plan the day. Finish what matters.", "خطّط يومك. وخلّص اللي يهم."),
+    "login_subtitle": ("Sign in to your tasks", "ادخل على مهامك"),
+    "register_subtitle": ("Create your account", "اعمل حسابك"),
+    # ---- auth
+    "username": ("Username", "اسم المستخدم"),
+    "password": ("Password", "كلمة السر"),
+    "sign_in": ("Sign in", "دخول"),
+    "create_account": ("Create account", "إنشاء حساب"),
+    "have_account": ("Already have an account? Sign in", "عندك حساب؟ ادخل"),
+    "no_account": ("New here? Create an account", "أول مرة؟ اعمل حساب"),
+    "err_empty": ("Enter a username and a password.", "اكتب اسم المستخدم وكلمة السر."),
+    "err_user_exists": ("That username is taken.", "اسم المستخدم ده موجود بالفعل."),
+    "err_no_user": ("No account with that username.", "مفيش حساب بالاسم ده."),
+    "err_bad_password": ("Wrong password.", "كلمة السر غلط."),
+    "err_login": ("Could not sign in.", "مش قادر أدخّلك."),
+    "err_short_password": ("Use at least 4 characters for the password.",
+                           "خلي كلمة السر 4 حروف على الأقل."),
+    "welcome_back": ("Welcome back, {name}", "أهلاً بيك تاني، {name}"),
+    "account_created": ("Account created. You're in.", "اتعمل الحساب. دخلتك."),
+    # ---- navigation
+    "nav_all": ("All tasks", "كل المهام"),
+    "nav_today": ("Today", "النهاردة"),
+    "nav_upcoming": ("Upcoming", "القادم"),
+    "nav_done": ("Completed", "المكتملة"),
+    "categories": ("Categories", "التصنيفات"),
+    "new_category": ("New category", "تصنيف جديد"),
+    "category_name": ("Category name", "اسم التصنيف"),
+    "all_categories": ("All categories", "كل التصنيفات"),
+    # ---- list / composer
+    "search_placeholder": ("Search tasks or #tags", "ابحث في المهام أو #وسوم"),
+    "new_task_placeholder": ("What needs doing?", "إيه اللي محتاج يتعمل؟"),
+    "add": ("Add", "إضافة"),
+    "importance": ("Importance", "الأهمية"),
+    "imp_0": ("None", "بدون"),
+    "imp_1": ("Low", "منخفضة"),
+    "imp_2": ("Medium", "متوسطة"),
+    "imp_3": ("High", "عالية"),
+    "importance_0": ("No importance", "بدون أهمية"),
+    "importance_1": ("Low importance", "أهمية منخفضة"),
+    "importance_2": ("Medium importance", "أهمية متوسطة"),
+    "importance_3": ("High importance", "أهمية عالية"),
+    "category": ("Category", "التصنيف"),
+    "general": ("General", "عام"),
+    "reminders": ("Reminders", "التذكيرات"),
+    "set_reminder": ("Set reminder", "ضبط تذكير"),
+    "delete": ("Delete", "حذف"),
+    "edit": ("Rename", "تغيير الاسم"),
+    "task_placeholder": ("Your task", "نص المهمة"),
+    # ---- states
+    "empty_all": ("Nothing here yet", "مفيش حاجة هنا لسه"),
+    "empty_all_hint": ("Add your first task below and it shows up here.",
+                       "ضيف أول مهمة تحت وهتلاقيها هنا."),
+    "empty_done": ("Nothing finished yet", "مفيش حاجة خلصت لسه"),
+    "empty_done_hint": ("Tick a task and it moves here.", "علّم على مهمة وهتنتقل هنا."),
+    "empty_today": ("Nothing due today", "مفيش حاجة النهاردة"),
+    "empty_today_hint": ("Set a reminder for today to see it here.",
+                         "حدّد تذكير النهاردة وهتشوفها هنا."),
+    "empty_upcoming": ("No upcoming reminders", "مفيش تذكيرات جاية"),
+    "empty_upcoming_hint": ("Reminders you schedule for later appear here.",
+                            "التذكيرات اللي بتحددها لبعدين بتظهر هنا."),
+    "empty_search": ("No match for \"{q}\"", "مفيش نتيجة لـ \"{q}\""),
+    "empty_search_hint": ("Try another word, or a #tag.", "جرّب كلمة تانية أو #وسم."),
+    "empty_category": ("Nothing in {name}", "مفيش حاجة في {name}"),
+    "empty_category_hint": ("Add a task while this category is selected.",
+                            "ضيف مهمة والتصنيف ده متحدد."),
+    "count_tasks": ("{n} task", "{n} مهمة"),
+    "count_tasks_plural": ("{n} tasks", "{n} مهام"),
+    "progress": ("{done} of {total} done", "خلصت {done} من {total}"),
+    "reminder_at": ("Reminder {when}", "تذكير {when}"),
+    "tomorrow_short": ("Tomorrow", "بكرة"),
+    # ---- reminders
+    "reminder_title": ("Set a reminder", "ضبط تذكير"),
+    "reminder_date": ("Date", "التاريخ"),
+    "reminder_time": ("Time", "الوقت"),
+    "reminder_future": ("Pick a time in the future.", "اختار وقت في المستقبل."),
+    "reminder_saved": ("Reminder set for {when}", "التذكير اتظبط على {when}"),
+    "notification_title": ("Task reminder", "تذكير بمهمة"),
+    "notification_body": ("{task}", "{task}"),
+    "ok": ("OK", "موافق"),
+    "cancel": ("Cancel", "إلغاء"),
+    "save": ("Save", "حفظ"),
+    "close": ("Close", "قفل"),
+    "confirm_delete": ("Delete this task?", "تحذف المهمة دي؟"),
+    "confirm_delete_body": ("\"{task}\" will be removed. This cannot be undone.",
+                            "\"{task}\" هتتشال. مش هينفع ترجعها."),
+    # ---- export
+    "export": ("Export", "تصدير"),
+    "export_excel": ("Export to Excel", "تصدير Excel"),
+    "export_pdf": ("Export to PDF", "تصدير PDF"),
+    "export_dialog": ("Save tasks", "حفظ المهام"),
+    "export_done": ("Saved to\n{path}", "اتحفظ في\n{path}"),
+    "export_failed": ("Export failed:\n{err}", "التصدير فشل:\n{err}"),
+    "export_empty": ("There is nothing to export yet.", "مفيش حاجة تتصدّر لسه."),
+    "col_task": ("Task", "المهمة"),
+    "col_status": ("Status", "الحالة"),
+    "col_importance": ("Importance", "الأهمية"),
+    "col_category": ("Category", "التصنيف"),
+    "col_reminders": ("Reminders", "التذكيرات"),
+    "status_done": ("Done", "خلصت"),
+    "status_open": ("Open", "مفتوحة"),
+    "pdf_title": ("Task report", "تقرير المهام"),
+    "pdf_for": ("Tasks for {name}", "مهام {name}"),
+    "pdf_generated": ("Generated {when}", "اتولّد في {when}"),
+    # ---- toggl
+    "toggl": ("Toggl Track", "Toggl Track"),
+    "toggl_open": ("Open Toggl Track", "افتح Toggl Track"),
+    "toggl_missing": ("Toggl Track isn't installed here.\n\nLooked in:\n{paths}\n\n"
+                      "Install it, or point me at TogglDesktop.exe.",
+                      "برنامج Toggl Track مش متسطّب هنا.\n\nبحثت في:\n{paths}\n\n"
+                      "سطّبه، أو حدّد لي مسار TogglDesktop.exe."),
+    "toggl_locate": ("Locate Toggl…", "حدّد مسار Toggl…"),
+    "toggl_failed": ("Could not start Toggl Track:\n{err}", "مش قادر أشغّل Toggl Track:\n{err}"),
+    "toggl_windows_only": ("Launching Toggl Track is a Windows feature.",
+                           "تشغيل Toggl Track متاح على ويندوز بس."),
+    "choose_exe": ("Choose TogglDesktop.exe", "اختار TogglDesktop.exe"),
+    "executables": ("Programs (*.exe)", "البرامج (*.exe)"),
+    # ---- settings
+    "settings": ("Settings", "الإعدادات"),
+    "settings_appearance": ("Appearance", "الشكل"),
+    "settings_language": ("Language", "اللغة"),
+    "settings_theme": ("Theme", "الثيم"),
+    "theme_dark": ("Midnight", "ليلي"),
+    "theme_light": ("Daylight", "نهاري"),
+    "settings_integrations": ("Integrations", "الربط ببرامج"),
+    "settings_data": ("Your data", "بياناتك"),
+    "settings_data_hint": ("Accounts, tasks and pictures are stored in this folder:",
+                           "الحسابات والمهام والصور محفوظة في الفولدر ده:"),
+    "settings_about": ("About", "عن البرنامج"),
+    "about_line": ("{app} {version} · built by {author}", "{app} {version} · من {author}"),
+    "open_folder": ("Open folder", "افتح الفولدر"),
+    "toggl_path": ("Toggl Desktop path", "مسار Toggl Desktop"),
+    "auto_detect": ("Detected automatically", "بيتحدد أوتوماتيك"),
+    "not_found": ("Not found", "مش موجود"),
+    # ---- profile
+    "profile_picture": ("Profile picture", "صورة الحساب"),
+    "change_picture": ("Change picture", "تغيير الصورة"),
+    "choose_picture": ("Choose a picture", "اختار صورة"),
+    "images_filter": ("Images (*.png *.jpg *.jpeg *.bmp *.webp)", "صور (*.png *.jpg *.jpeg *.bmp *.webp)"),
+    "no_picture": ("No picture yet", "مفيش صورة لسه"),
+    "picture_failed": ("Could not use that picture:\n{err}", "مش قادر أستخدم الصورة دي:\n{err}"),
+    # ---- misc
+    "sign_out": ("Sign out", "تسجيل الخروج"),
+    "language_switch": ("العربية", "English"),
+    "switch_theme": ("Switch theme", "غيّر الثيم"),
+    "menu": ("Menu", "القائمة"),
+    "tray_open": ("Open", "فتح"),
+    "tray_quit": ("Quit", "خروج"),
+    "task_added": ("Task added", "المهمة اتضافت"),
+    "task_deleted": ("Task deleted", "المهمة اتشالت"),
+    "error": ("Something went wrong", "حصلت مشكلة"),
+    "greeting_morning": ("Good morning", "صباح الخير"),
+    "greeting_afternoon": ("Good afternoon", "نهارك سعيد"),
+    "greeting_evening": ("Good evening", "مساء الخير"),
+}
+
+
+class I18n:
+    """Holds the active language; every widget asks it for text."""
+
+    def __init__(self, language="en"):
+        self.language = language if language in LANGUAGES else "en"
+
+    @property
+    def is_rtl(self):
+        return self.language == "ar"
+
+    def set(self, language):
+        if language in LANGUAGES:
+            self.language = language
+
+    def toggle(self):
+        self.set("ar" if self.language == "en" else "en")
+        return self.language
+
+    def tr(self, key, **kwargs):
+        pair = STRINGS.get(key)
+        if pair is None:
+            return key
+        text = pair[1] if self.language == "ar" else pair[0]
+        if kwargs:
+            try:
+                return text.format(**kwargs)
+            except (KeyError, IndexError):
+                return text
+        return text
+
+    def plural_tasks(self, n):
+        return self.tr("count_tasks" if n == 1 else "count_tasks_plural", n=n)
+
+
+# The process-wide instance. Modules import this object, not the class.
+i18n = I18n()
+
+
+def tr(key, **kwargs):
+    return i18n.tr(key, **kwargs)
+
+
+DEFAULT_CATEGORY = "General"
+
+
+def category_label(name):
+    """The stored default category is shown in the active language."""
+    if name == DEFAULT_CATEGORY:
+        return i18n.tr("general")
+    return name

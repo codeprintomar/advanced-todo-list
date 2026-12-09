@@ -1,0 +1,257 @@
+"""Entry point: wires the app together and handles the screenshot self-test.
+
+Run normally:      AdvancedTodoList.exe
+Screenshot proof:  AdvancedTodoList.exe --selftest <folder>
+"""
+import argparse
+import datetime
+import os
+import sys
+
+from PyQt5 import QtCore, QtGui, QtWidgets
+
+from todoapp import config, theme
+from todoapp.i18n import i18n, tr
+from todoapp.login import LoginWindow
+from todoapp.main_window import MainWindow
+from todoapp.storage import Settings, Task, TaskManager, UserManager
+
+
+class App:
+    """Owns the settings, the accounts and whichever window is open."""
+
+    def __init__(self, qapp):
+        self.qapp = qapp
+        self.settings = Settings()
+        self.user_manager = UserManager()
+        self.window = None
+        self._rebuilding = False
+        i18n.set(self.settings.get("language"))
+        self.apply_style()
+
+    # ---- styling ---------------------------------------------------------
+    def apply_style(self):
+        language = self.settings.get("language")
+        i18n.set(language)
+        direction = QtCore.Qt.RightToLeft if i18n.is_rtl else QtCore.Qt.LeftToRight
+        self.qapp.setLayoutDirection(direction)
+        QtCore.QLocale.setDefault(QtCore.QLocale("ar" if i18n.is_rtl else "en"))
+        theme.apply_theme(self.qapp, self.settings.get("theme"), language)
+
+    def set_language(self, code):
+        if code == self.settings.get("language"):
+            return
+        self.settings.set("language", code)
+        self.rebuild_window()
+
+    def set_theme(self, name):
+        if name == self.settings.get("theme"):
+            return
+        self.settings.set("theme", name)
+        self.rebuild_window()
+
+    # ---- windows ---------------------------------------------------------
+    def show_login(self):
+        self._swap(LoginWindow(self))
+
+    def signed_in(self, username, created=False):
+        window = MainWindow(self, username)
+        self._swap(window)
+        if created:
+            window.toast.show_message(tr("account_created"), window.theme_name)
+
+    def sign_out(self):
+        self.show_login()
+
+    def rebuild_window(self, state=None):
+        """Language and theme changes rebuild the window in place."""
+        self.apply_style()
+        current = self.window
+        if isinstance(current, MainWindow):
+            snapshot = state or current.snapshot()
+            self._swap(MainWindow(self, current.username, snapshot))
+        elif isinstance(current, LoginWindow):
+            self._swap(LoginWindow(self))
+
+    def _swap(self, new_window):
+        old = self.window
+        self.window = new_window
+        new_window.show()
+        if old is not None and old is not new_window:
+            if isinstance(old, MainWindow):
+                old.suppress_quit = True
+            old.close()
+            old.deleteLater()
+
+
+def _silence_missing_console():
+    """A windowed build has no stdout/stderr; give print() somewhere to go."""
+    for name in ("stdout", "stderr"):
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
+
+
+def _enable_windows_taskbar_identity():
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+            "%s.%s" % (config.AUTHOR, config.APP_ID))
+    except Exception:
+        pass
+
+
+# ---------------------------------------------------------------------------
+# Screenshot self-test (used by the Windows build to prove the EXE renders)
+# ---------------------------------------------------------------------------
+SAMPLE_TASKS = [
+    ("Ship the GradeOS update", 3, "Work", ["#release"]),
+    ("Review physics notes before tomorrow's lesson", 2, "Study", []),
+    ("Call the print shop about the flyers", 2, "Work", []),
+    ("Back up the CodePrint site files", 1, "Work", []),
+    ("Plan next week's video script", 2, "Channel", ["#script"]),
+    ("Renew the domain", 1, "Work", []),
+    ("Read 20 pages", 0, "Personal", []),
+    ("Fix the login screen colours", 3, "Work", ["#ui"]),
+]
+SAMPLE_TASKS_AR = [
+    ("تسليم تحديث GradeOS", 3, "شغل", ["#تسليم"]),
+    ("مراجعة مذكرة الفيزياء قبل درس بكرة", 2, "دراسة", []),
+    ("الاتصال بمكتبة الطباعة بخصوص الفلايرز", 2, "شغل", []),
+    ("أخذ نسخة احتياطية من ملفات موقع CodePrint", 1, "شغل", []),
+    ("كتابة سكريبت فيديو الأسبوع الجاي", 2, "القناة", ["#سكريبت"]),
+    ("تجديد الدومين", 1, "شغل", []),
+    ("قراءة 20 صفحة", 0, "شخصي", []),
+    ("ظبط ألوان شاشة الدخول", 3, "شغل", ["#تصميم"]),
+]
+
+
+def _seed_demo(username="omar", password="demo1234", arabic=False):
+    manager = UserManager()
+    if not manager.exists(username):
+        manager.register(username, password)
+    tasks = TaskManager(username)
+    if not tasks.tasks:
+        now = datetime.datetime.now()
+        source = SAMPLE_TASKS_AR if arabic else SAMPLE_TASKS
+        for index, (text, importance, category, _tags) in enumerate(source):
+            task = Task(text, checked=index in (3, 6), importance=importance,
+                        category=category)
+            if index == 1:
+                task.reminders = [(now + datetime.timedelta(hours=3)).strftime("%Y-%m-%d %H:%M:%S")]
+            if index == 4:
+                task.reminders = [(now + datetime.timedelta(days=2)).strftime("%Y-%m-%d %H:%M:%S")]
+            tasks.tasks.append(task)
+        tasks.save()
+    return username, password
+
+
+def run_selftest(out_dir, username="omar", password="demo1234"):
+    """Render the real windows and save PNGs. Returns the list of files."""
+    from PyQt5 import QtTest
+
+    os.makedirs(out_dir, exist_ok=True)
+    saved = []
+
+    def capture(widget, filename):
+        widget.show()
+        widget.raise_()
+        widget.activateWindow()
+        QtTest.QTest.qWait(500)
+        QtWidgets.QApplication.processEvents()
+        pixmap = widget.grab()
+        path = os.path.join(out_dir, filename)
+        pixmap.save(path, "PNG")
+        saved.append(path)
+        widget.hide()
+        return path
+
+    # 1) sign-in screen, English / midnight
+    app = App(QtWidgets.QApplication.instance())
+    app.settings.set("language", "en")
+    app.settings.set("theme", "dark")
+    app.apply_style()
+    login = LoginWindow(app)
+    login.username_edit.setText(username)
+    login.password_edit.setText(password)
+    capture(login, "01-login-en-dark.png")
+
+    # 2) main window, English / midnight
+    _seed_demo(username, password, arabic=False)
+    main_window = MainWindow(app, username)
+    capture(main_window, "02-main-en-dark.png")
+    main_window.suppress_quit = True
+    main_window.close()
+
+    # 3) main window, Arabic / daylight (right-to-left, same features)
+    app.settings.set("language", "ar")
+    app.settings.set("theme", "light")
+    app.apply_style()
+    arabic_user = "layla"
+    _seed_demo(arabic_user, password, arabic=True)
+    arabic_window = MainWindow(app, arabic_user)
+    capture(arabic_window, "03-main-ar-light.png")
+    arabic_window.suppress_quit = True
+    arabic_window.close()
+
+    print("screenshots written:")
+    for path in saved:
+        print("  " + path)
+    return saved
+
+
+def build_qapplication(argv):
+    QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_EnableHighDpiScaling, True)
+    QtWidgets.QApplication.setAttribute(QtCore.Qt.AA_UseHighDpiPixmaps, True)
+    app = QtWidgets.QApplication(argv)
+    app.setApplicationName(config.APP_NAME)
+    app.setApplicationDisplayName(config.APP_NAME)
+    app.setOrganizationName(config.AUTHOR)
+    app.setApplicationVersion(config.VERSION)
+    theme.load_fonts()
+    return app
+
+
+def main(argv=None):
+    argv = list(sys.argv if argv is None else argv)
+    parser = argparse.ArgumentParser(description=config.APP_NAME, add_help=True)
+    parser.add_argument("--selftest", metavar="DIR", default=None,
+                        help="render the main screens to PNG and exit")
+    parser.add_argument("--lang", choices=("en", "ar"), default=None)
+    parser.add_argument("--theme", choices=("dark", "light"), default=None)
+    parser.add_argument("--version", action="store_true")
+    args, qt_args = parser.parse_known_args(argv[1:])
+
+    if args.version:
+        print("%s %s" % (config.APP_NAME, config.VERSION))
+        return 0
+
+    _silence_missing_console()
+    _enable_windows_taskbar_identity()
+    if args.selftest:
+        os.environ.setdefault("ATODO_DATA_DIR",
+                              os.path.join(os.environ.get("TEMP", "/tmp"),
+                                           "atodo-selftest"))
+    config.migrate_legacy_data()
+
+    qapp = build_qapplication([argv[0]] + qt_args)
+
+    if args.lang or args.theme:
+        settings = Settings()
+        if args.lang:
+            settings.set("language", args.lang)
+        if args.theme:
+            settings.set("theme", args.theme)
+
+    if args.selftest:
+        run_selftest(args.selftest)
+        return 0
+
+    app = App(qapp)
+    app.show_login()
+    return qapp.exec_()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
