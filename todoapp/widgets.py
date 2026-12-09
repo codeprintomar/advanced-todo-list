@@ -203,11 +203,11 @@ class TaskRow(QtWidgets.QFrame):
         actions = QtWidgets.QHBoxLayout()
         actions.setContentsMargins(0, 0, 0, 0)
         actions.setSpacing(2)
-        self.rename_btn = IconButton("pencil", self.theme_name, "dim", 15,
+        self.rename_btn = IconButton("pencil", self.theme_name, "mute", 16,
                                      tr("edit"))
-        self.remind_btn = IconButton("clock", self.theme_name, "dim", 15,
+        self.remind_btn = IconButton("clock", self.theme_name, "mute", 16,
                                      tr("set_reminder"))
-        self.delete_btn = IconButton("trash", self.theme_name, "dim", 15,
+        self.delete_btn = IconButton("trash", self.theme_name, "mute", 16,
                                      tr("delete"))
         self.rename_btn.clicked.connect(
             lambda: self.rename_requested.emit(self.task.id))

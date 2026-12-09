@@ -180,6 +180,7 @@ def run_selftest(out_dir, username="omar", password="demo1234"):
     # 2) main window, English / midnight
     _seed_demo(username, password, arabic=False)
     main_window = MainWindow(app, username)
+    main_window.resize(1180, 760)   # the proof shows the design size, not the clamp
     capture(main_window, "02-main-en-dark.png")
     main_window.suppress_quit = True
     main_window.close()
@@ -191,6 +192,7 @@ def run_selftest(out_dir, username="omar", password="demo1234"):
     arabic_user = "layla"
     _seed_demo(arabic_user, password, arabic=True)
     arabic_window = MainWindow(app, arabic_user)
+    arabic_window.resize(1180, 760)
     capture(arabic_window, "03-main-ar-light.png")
     arabic_window.suppress_quit = True
     arabic_window.close()

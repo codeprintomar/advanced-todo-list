@@ -130,7 +130,7 @@ class MainWindow(QtWidgets.QMainWindow):
         new_category = QtWidgets.QPushButton(tr("new_category"))
         new_category.setObjectName("LinkButton")
         new_category.setCursor(QtCore.Qt.PointingHandCursor)
-        new_category.setIcon(icons.icon("plus", palette["blue"], 13))
+        new_category.setIcon(icons.icon("plus", palette["blue"], 14))
         new_category.clicked.connect(self._new_category)
         box.addWidget(new_category)
 
@@ -197,8 +197,8 @@ class MainWindow(QtWidgets.QMainWindow):
         button.setObjectName("CategoryButton")
         button.setCheckable(True)
         button.setCursor(QtCore.Qt.PointingHandCursor)
-        button.setIcon(icons.icon("folder", palette["dim"], 15))
-        button.setIconSize(QtCore.QSize(15, 15))
+        button.setIcon(icons.icon("folder", palette["mute"], 17))
+        button.setIconSize(QtCore.QSize(17, 17))
         button.clicked.connect(lambda _=False, n=name: self._select_category(n))
         self.category_group.addButton(button)
         self._category_buttons[name] = button

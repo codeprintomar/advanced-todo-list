@@ -33,10 +33,14 @@ def pixmap(name, color="#F4F7FF", size=20, ratio=2):
 
 
 def icon(name, color="#F4F7FF", size=20):
+    """A QIcon with 1x and 2x pixmaps, so small sizes stay sharp."""
     key = ("icon", name, color, size)
     if key in _cache:
         return _cache[key]
-    value = QtGui.QIcon(pixmap(name, color, size))
+    value = QtGui.QIcon()
+    value.addPixmap(pixmap(name, color, size, ratio=1))
+    value.addPixmap(pixmap(name, color, int(round(size * 1.5)), ratio=1))
+    value.addPixmap(pixmap(name, color, size, ratio=2))
     _cache[key] = value
     return value
 
