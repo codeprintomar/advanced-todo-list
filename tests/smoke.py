@@ -394,6 +394,32 @@ def run():
     window._select_view("phone")
     check("the phone page is showing", window.stack.currentIndex() == 5)
     window._select_view("all")
+
+    # the link he pastes may be the whole app link, not just the key
+    long_key = "k3y0nlyF0rTheTest123456"
+    host = "https://todoery.jarvis-c6dff1.workers.dev"
+    cases = (
+        (long_key, long_key, ""),
+        (host + "/?k=" + long_key, long_key, host),
+        (host + "/app?k=" + long_key + "&x=1", long_key, host),
+        (host + "/#k=" + long_key, long_key, host),
+        (host + "/k/" + long_key, long_key, host),
+        ("  \"" + long_key + "\"  ", long_key, ""),
+        (host + "/", "", host),
+    )
+    for pasted, want_key, want_base in cases:
+        got_key, got_base = sync_api.parse_link(pasted)
+        check("pasting %r finds the key" % pasted[:34],
+              (got_key, got_base) == (want_key, want_base),
+              "got %r %r" % (got_key, got_base))
+    sync_api.save_base(host)
+    check("the link's own address is kept", sync_api.load_base() == host)
+    check("the status line shows that address",
+          sync_api.host() == "todoery.jarvis-c6dff1.workers.dev", sync_api.host())
+    sync_api.clear_cache()
+    check("clearing the cache forgets the address too",
+          sync_api.load_base() == sync_api.BASE_DEFAULT, sync_api.load_base())
+
     sync_key.clear_key()
     sync_api.clear_cache()
     check("unlinking leaves no key behind", sync_key.has_key() is False)

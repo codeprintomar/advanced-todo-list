@@ -312,11 +312,17 @@ class PhonePage(QtWidgets.QWidget):
 
     # ---- linking, reading, unlinking ------------------------------------
     def link(self):
-        key = self.key_edit.text().strip()
-        if not key:
+        pasted = self.key_edit.text().strip()
+        if not pasted:
             self._notice(theme.palette(self.theme_name)["amber"], tr("phone_no_key"))
             return
+        key, base = sync_api.parse_link(pasted)
+        if not key:
+            self._notice(theme.palette(self.theme_name)["amber"], tr("phone_link_nokey"))
+            return
         sync_key.save_key(key)
+        if base:
+            sync_api.save_base(base)
         self.key_edit.clear()
         self.notice.setVisible(False)
         self.show_cache()

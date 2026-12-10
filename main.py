@@ -130,7 +130,7 @@ SAMPLE_TASKS_AR = [
 
 
 PHONE_DEMO_EN = {
-    "rev": 371,
+    "rev": 1,
     "cats": [{"id": "work", "name": "Work", "color": "#5C8DFF", "order": 0},
              {"id": "study", "name": "Study", "color": "#34D399", "order": 1},
              {"id": "home", "name": "Personal", "color": "#F2B84B", "order": 2}],
@@ -145,7 +145,7 @@ PHONE_DEMO_EN = {
     ],
 }
 PHONE_DEMO_AR = {
-    "rev": 371,
+    "rev": 1,
     "cats": [{"id": "work", "name": "شغل", "color": "#5C8DFF", "order": 0},
              {"id": "study", "name": "دراسة", "color": "#34D399", "order": 1},
              {"id": "home", "name": "شخصي", "color": "#F2B84B", "order": 2}],

@@ -280,7 +280,8 @@ STRINGS = {
     "phone_refresh": ("Refresh", "تحديث"),
     "phone_unlink": ("Unlink", "افصل"),
     "phone_key": ("Key", "المفتاح"),
-    "phone_key_hint": ("Paste the key from the phone app", "الصق المفتاح من تطبيق التليفون"),
+    "phone_key_hint": ("Paste the key, or the whole app link",
+                       "الصق المفتاح، أو لينك التطبيق كله"),
     "phone_link": ("Link", "اربط"),
     "phone_readonly": ("Read only: this page shows the phone's tasks and changes nothing "
                        "on either side yet.",
@@ -300,11 +301,15 @@ STRINGS = {
     "phone_last_pull": ("last pull {when}", "آخر سحب {when}"),
     "phone_rev": ("rev {rev}", "إصدار {rev}"),
     "phone_empty": ("The phone list is empty.", "قائمة التليفون فاضية."),
-    "phone_hint": ("Paste the key from the phone app to see its tasks here.",
-                    "الصق المفتاح من تطبيق التليفون عشان تشوف مهامه هنا."),
+    "phone_hint": ("Paste the link from the phone app, or its key, to see the phone's "
+                   "tasks here.",
+                   "الصق لينك تطبيق التليفون، أو المفتاح بتاعه، عشان تشوف مهامه هنا."),
     "phone_steps": ("{done}/{total} steps", "{done}/{total} خطوات"),
     "phone_pulling": ("Reading the phone list…", "بقرأ قائمة التليفون…"),
     "phone_no_key": ("Paste a key first.", "الصق المفتاح الأول."),
+    "phone_link_nokey": ("That link has no key in it. Paste the link again, or the key on "
+                         "its own.",
+                         "اللينك ده مفيهوش مفتاح. الصق اللينك تاني، أو المفتاح لوحده."),
     "phone_err_auth": ("The key was refused. Check it and try again.",
                        "المفتاح اترفض. راجعه وجرب تاني."),
     "phone_err_network": ("Could not reach the phone list: {detail}",
