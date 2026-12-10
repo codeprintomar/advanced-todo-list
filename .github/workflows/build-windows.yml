@@ -35,7 +35,17 @@ jobs:
       - name: Smoke test the app logic
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python tests/smoke.py
+        shell: pwsh
+        run: |
+          python tests/smoke.py 2>&1 | Tee-Object -FilePath smoke-log.txt
+          if ($LASTEXITCODE -ne 0) {
+            git config user.name "build bot"
+            git config user.email "build@localhost"
+            git add -f smoke-log.txt
+            git commit -m "ci: keep the smoke log [skip ci]"
+            git push
+            throw "the smoke test failed"
+          }
 
       - name: Build the Windows executable
         run: pyinstaller --noconfirm --clean AdvancedTodoList.spec
