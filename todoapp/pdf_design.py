@@ -694,10 +694,29 @@ class DashboardReport(Report):
     first_header = 158.0
     header = 44.0
 
+    def __init__(self, tasks, username):
+        Report.__init__(self, tasks, username)
+        # the cover is measured before it is drawn: an Arabic subtitle sets
+        # taller than an English one, and a fixed tile row would cover it
+        self.cover = self.cover_metrics()
+        self.first_header = max(self.first_header, self.cover["band"] + 16.0)
+
+    def cover_metrics(self):
+        title_font = _font(21, bold=True)
+        title_h = text_height(tr("pdf_title"), title_font, self.content_width)
+        sub_y = MARGIN + 24 + max(title_h, line_height(title_font)) + 5
+        sub_h = text_height("%s · %s" % (tr("pdf_for", name=self.username),
+                                         today_label()),
+                            _font(8.6), self.content_width)
+        tile_y = max(MARGIN + 78, sub_y + sub_h + 6)
+        return {"title_h": title_h, "sub_y": sub_y, "sub_h": sub_h,
+                "tile_y": tile_y, "band": tile_y + 48 + 16 - MARGIN}
+
     def draw_page_header(self, painter, page_index, sheet_top):
         painter.save()
         if page_index == 0:
-            painter.fillRect(QtCore.QRectF(0, 0, A4.width(), sheet_top + 142), NAVY)
+            cover = self.cover
+            painter.fillRect(QtCore.QRectF(0, 0, A4.width(), MARGIN + cover["band"]), NAVY)
             brand_row(painter, sheet_top, 15, TEAL, QtGui.QColor("#9FE3DA"), size=8.0,
                       spacing=1.8)
             title_font = _font(21, bold=True)
@@ -705,7 +724,7 @@ class DashboardReport(Report):
                                 sheet_top + 24, self.content_width, PAPER)
             draw_text(painter, "%s · %s" % (tr("pdf_for", name=self.username), today_label()),
                       _font(8.6), MARGIN,
-                      sheet_top + 24 + max(title_h, line_height(title_font)) + 5,
+                      cover["sub_y"],
                       self.content_width, QtGui.QColor("#9AA8C2"))
 
             tiles = ((len(self.tasks), tr("pdf_tasks"), PAPER),
@@ -715,7 +734,7 @@ class DashboardReport(Report):
                       QtGui.QColor("#FF8FB4") if self.overdue else PAPER))
             gap = 8.0
             tile_w = (self.content_width - gap * 3) / 4.0
-            tile_y = sheet_top + 78
+            tile_y = cover["tile_y"]
             for index, (value, label, colour) in enumerate(tiles):
                 x = MARGIN + index * (tile_w + gap)
                 rounded(painter, QtCore.QRectF(x, tile_y, tile_w, 48), 5,
