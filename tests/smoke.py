@@ -324,6 +324,80 @@ def run():
     toggl_api.write_cache({"fetched_at": "", "entries": [], "blocked_until": "",
                            "wait_minutes": toggl_api.FIRST_WAIT_MINUTES})
 
+    # --- the phone list (read only, no network) ---------------------------
+    from todoapp import sync, sync_api, sync_key
+    sync_key.clear_key()
+    sync_api.clear_cache()
+    check("no key means no pull", sync_key.has_key() is False)
+    try:
+        sync_api.fetch_state()
+        check("a missing key is reported", False)
+    except sync_api.SyncError as error:
+        check("a missing key is reported", error.kind == "no_key")
+    where = sync_key.save_key("demo-key-123")
+    check("the key is stored and read back", sync_key.load_key() == "demo-key-123")
+    if os.name != "nt":
+        check("only this account can read the key file",
+              (os.stat(where).st_mode & 0o777) == 0o600, oct(os.stat(where).st_mode & 0o777))
+    phone_state = {
+        "rev": 370,
+        "updatedAt": 1765000000000,
+        "cats": [{"id": "study", "name": "Study", "color": "#5C8DFF", "order": 0},
+                 {"id": "work", "name": "Work", "color": "#34D399", "order": 1}],
+        "deleted": ["gone1"],
+        "settings": {"tgReminders": True, "dailyGoal": 3},
+        "tasks": [
+            {"id": "a1", "title": "Physics revision", "cat": "study",
+             "due": "2026-12-11", "done": False, "star": True, "pri": 2,
+             "subs": [{"id": "s1", "title": "Chapters 1-3", "done": True},
+                      {"id": "s2", "title": "Old exam", "done": False}],
+             "updated": 1765000000000, "order": 0},
+            {"id": "a2", "title": "Ship the flyer quote", "cat": "work",
+             "due": "2026-12-09", "done": False, "star": False, "subs": [],
+             "updated": 1765000000000, "order": 1},
+            {"id": "a3", "title": "Read 20 pages", "cat": "work", "due": "2026-12-08",
+             "done": True, "star": False, "subs": [], "updated": 1765000000000, "order": 2},
+            {"id": "gone1", "title": "Deleted on the phone", "cat": "work",
+             "due": None, "done": False, "subs": [], "updated": 1765000000000, "order": 3},
+        ],
+    }
+    cache = sync_api.write_cache(phone_state, now=datetime.datetime(2026, 12, 10, 9, 30, 0))
+    check("the cache keeps the tasks", len(cache["tasks"]) == 4, str(len(cache["tasks"])))
+    check("settings are never cached", "settings" not in cache)
+    reread = sync_api.read_cache()
+    check("the cache reads back", reread.get("rev") == 370)
+    rows = sync.rows(reread)
+    check("tombstones are dropped", all(row["id"] != "gone1" for row in rows),
+          str([row["id"] for row in rows]))
+    check("open tasks come before done ones", [row["done"] for row in rows] ==
+          [False, False, True], str([row["done"] for row in rows]))
+    check("the soonest due date leads", rows[0]["id"] == "a2", rows[0]["id"])
+    check("a category id becomes its name",
+          [row["category"] for row in rows] == ["Work", "Study", "Work"],
+          str([row["category"] for row in rows]))
+    counts = sync.summarise(rows, today=datetime.date(2026, 12, 10))
+    check("the counts add up",
+          counts == {"total": 3, "done": 1, "open": 2, "starred": 1, "overdue": 1},
+          str(counts))
+    check("steps are counted", rows[1]["steps_total"] == 2 and rows[1]["steps_done"] == 1,
+          "%s/%s" % (rows[1]["steps_done"], rows[1]["steps_total"]))
+    check("grouping keeps the phone's order",
+          [name for name, _items in sync.grouped(rows)] == ["Work", "Study"],
+          str([name for name, _items in sync.grouped(rows)]))
+
+    # the page itself, drawing that cache
+    window.phone_page.show_cache()
+    check("the phone page builds", window.phone_page is not None)
+    check("the phone page shows the phone's count",
+          window.phone_page.tile_values["total"].text() == "3",
+          window.phone_page.tile_values["total"].text())
+    window._select_view("phone")
+    check("the phone page is showing", window.stack.currentIndex() == 5)
+    window._select_view("all")
+    sync_key.clear_key()
+    sync_api.clear_cache()
+    check("unlinking leaves no key behind", sync_key.has_key() is False)
+
     # --- toggl range, leaders, insights and export ------------------------
     sample = [
         {"description": "Physics revision", "start": "2026-12-09T09:00:00+00:00",

@@ -129,6 +129,56 @@ SAMPLE_TASKS_AR = [
 ]
 
 
+PHONE_DEMO_EN = {
+    "rev": 371,
+    "cats": [{"id": "work", "name": "Work", "color": "#5C8DFF", "order": 0},
+             {"id": "study", "name": "Study", "color": "#34D399", "order": 1},
+             {"id": "home", "name": "Personal", "color": "#F2B84B", "order": 2}],
+    "tasks": [
+        ("p1", "Send the flyer quote to the print shop", "work", 1, False, True, 0, 2, 1),
+        ("p2", "Physics revision before tomorrow's lesson", "study", 1, False, False, 1, 3, 1),
+        ("p3", "Renew the domain", "work", 3, False, False, 2, 0, 0),
+        ("p4", "Record the video intro", "work", 4, False, False, 3, 2, 0),
+        ("p5", "Read 20 pages", "study", 2, False, False, 4, 0, 0),
+        ("p6", "Pay the internet bill", "home", -1, True, False, 5, 0, 0),
+        ("p7", "Back up the CodePrint site files", "work", -2, True, False, 6, 0, 0),
+    ],
+}
+PHONE_DEMO_AR = {
+    "rev": 371,
+    "cats": [{"id": "work", "name": "شغل", "color": "#5C8DFF", "order": 0},
+             {"id": "study", "name": "دراسة", "color": "#34D399", "order": 1},
+             {"id": "home", "name": "شخصي", "color": "#F2B84B", "order": 2}],
+    "tasks": [
+        ("p1", "إرسال عرض سعر الفلايرز لمكتبة الطباعة", "work", 1, False, True, 0, 2, 1),
+        ("p2", "مراجعة الفيزياء قبل درس بكرة", "study", 1, False, False, 1, 3, 1),
+        ("p3", "تجديد الدومين", "work", 3, False, False, 2, 0, 0),
+        ("p4", "تسجيل مقدمة الفيديو", "work", 4, False, False, 3, 2, 0),
+        ("p5", "قراءة 20 صفحة", "study", 2, False, False, 4, 0, 0),
+        ("p6", "دفع فاتورة الإنترنت", "home", -1, True, False, 5, 0, 0),
+        ("p7", "نسخة احتياطية من ملفات موقع CodePrint", "work", -2, True, False, 6, 0, 0),
+    ],
+}
+
+
+def _phone_demo(arabic=False, now=None):
+    """A phone document for the proof shots: the shape the worker returns."""
+    now = now or datetime.datetime.now()
+    source = PHONE_DEMO_AR if arabic else PHONE_DEMO_EN
+    tasks = []
+    for task_id, title, cat, offset, done, star, order, pri, steps in source["tasks"]:
+        due = (now.date() + datetime.timedelta(days=offset)).isoformat()
+        subs = [{"id": "%s-s%d" % (task_id, index), "title": "step %d" % (index + 1),
+                 "done": index < steps} for index in range(3 if steps else 0)]
+        tasks.append({"id": task_id, "title": title, "notes": "", "cat": cat,
+                      "due": due, "done": done, "star": star, "pri": pri,
+                      "subs": subs, "updated": int(now.timestamp() * 1000),
+                      "order": order})
+    return {"rev": source["rev"], "updatedAt": int(now.timestamp() * 1000),
+            "cats": source["cats"], "deleted": [], "tasks": tasks,
+            "settings": {"tgReminders": True}}
+
+
 def _seed_demo(username="omar", password="demo1234", arabic=False, reset=False):
     manager = UserManager()
     if not manager.exists(username):
@@ -293,6 +343,16 @@ def run_selftest(out_dir, username="omar", password="demo1234"):
                            "blocked_until": "", "wait_minutes": 15})
     main_window._select_view("all")
 
+    # 2h) the phone list, reading a demo copy (no key, no account, no network)
+    from todoapp import sync_api, sync_key
+    sync_key.save_key("demo-key-for-the-shot")
+    sync_api.write_cache(_phone_demo(now=demo_now), now=demo_now)
+    main_window.toast.hide()
+    main_window._select_view("phone")
+    main_window.resize(1180, 980)
+    capture(main_window, "13-phone-en-dark.png")
+    main_window._select_view("all")
+
     # 2g) the printed report, from the very tasks on screen
     from todoapp import export as export_module
     report_en = os.path.join(out_dir, "20-report-en.pdf")
@@ -313,6 +373,15 @@ def run_selftest(out_dir, username="omar", password="demo1234"):
     arabic_window._select_view("calendar")
     arabic_window.resize(1180, 760)
     capture(arabic_window, "06-calendar-ar-light.png")
+
+    # 4b) the phone list, Arabic / daylight
+    sync_api.write_cache(_phone_demo(arabic=True, now=demo_now), now=demo_now)
+    arabic_window._select_view("phone")
+    arabic_window.resize(1180, 900)
+    capture(arabic_window, "14-phone-ar-light.png")
+    arabic_window._select_view("all")
+    sync_key.clear_key()
+    sync_api.clear_cache()
     arabic_window.suppress_quit = True
     arabic_window.close()
 
