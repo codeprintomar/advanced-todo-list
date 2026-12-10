@@ -302,9 +302,11 @@ class Report(object):
     def plan(self):
         """Fill pages with section headers and entries, never splitting one."""
         blocks = []
+        owner = {}
         for name, items, colour in self.sections:
             blocks.append(("section", (name, items, colour)))
             for task in items:
+                owner[id(task)] = (name, items, colour)
                 blocks.append(("entry", task))
 
         if self.columns > 1:
@@ -344,6 +346,14 @@ class Report(object):
                 advance()
                 if kind == "section" and position + 1 < len(blocks):
                     continue
+                # a column that starts mid-section repeats the heading, so no row
+                # ever sits under a heading it belongs to on another page
+                if kind == "entry":
+                    name, items, colour = owner[id(payload)]
+                    if cursor + self.section_height() + height <= limit + 0.1:
+                        page["columns"][column].append(
+                            ("section", (name, items, colour), cursor, self.section_height()))
+                        cursor += self.section_height()
             page["columns"][column].append((kind, payload, cursor, height))
             cursor += height
             position += 1
@@ -802,7 +812,7 @@ class DashboardReport(Report):
 # entry points
 # --------------------------------------------------------------------------
 REPORTS = {"cards": CardsReport, "editorial": EditorialReport, "dashboard": DashboardReport}
-DEFAULT_DESIGN = "cards"
+DEFAULT_DESIGN = "dashboard"
 
 
 def paint(painter, tasks, username, design="cards", new_page=None):
