@@ -293,11 +293,17 @@ def run_selftest(out_dir, username="omar", password="demo1234"):
                            "blocked_until": "", "wait_minutes": 15})
     main_window._select_view("all")
 
+    # 2g) the printed report, from the very tasks on screen
+    from todoapp import export as export_module
+    report_en = os.path.join(out_dir, "20-report-en.pdf")
+    export_module.export_pdf(report_en, main_window.task_manager.tasks, username)
+    saved.append(report_en)
+
     # 3) main window, Arabic / daylight (right-to-left, same features)
     app.settings.set("language", "ar")
     app.settings.set("theme", "light")
     app.apply_style()
-    arabic_user = "layla"
+    arabic_user = "ليلى"
     _seed_demo(arabic_user, password, arabic=True, reset=True)
     arabic_window = MainWindow(app, arabic_user)
     arabic_window.resize(1180, 760)
@@ -309,6 +315,11 @@ def run_selftest(out_dir, username="omar", password="demo1234"):
     capture(arabic_window, "06-calendar-ar-light.png")
     arabic_window.suppress_quit = True
     arabic_window.close()
+
+    # 5) the same report in Arabic, right to left
+    report_ar = os.path.join(out_dir, "21-report-ar.pdf")
+    export_module.export_pdf(report_ar, arabic_window.task_manager.tasks, arabic_user)
+    saved.append(report_ar)
 
     print("screenshots written:")
     for path in saved:

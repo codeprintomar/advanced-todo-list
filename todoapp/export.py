@@ -368,10 +368,9 @@ def _pdf_html(tasks, username, theme_name="dark"):
 
 
 def export_pdf(path, tasks, username, theme_name="dark"):
-    prefix, blocks, suffix = _pdf_report(tasks, username)
-    width, height = _page_size()
-    pages = paginate_blocks(prefix, blocks, suffix, width, height)
-    return render_pdf(path, pages, footer_note=username)
+    """The task report: painted by pdf_design so it can carry a cover and rules."""
+    from . import pdf_design
+    return pdf_design.export_designed_pdf(path, tasks, username, pdf_design.DEFAULT_DESIGN)
 
 
 def toggl_pdf(path, report, start, end, project_names=None, username=""):

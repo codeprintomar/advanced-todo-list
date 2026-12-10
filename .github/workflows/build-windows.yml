@@ -97,7 +97,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: windows-screenshots
-          path: proof/*.png
+          path: |
+            proof/*.png
+            proof/*.pdf
 
       - name: Commit the proof screenshots
         shell: bash
@@ -114,7 +116,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest dist/AdvancedTodoList.exe proof/*.png \
+          gh release create latest dist/AdvancedTodoList.exe proof/*.png proof/*.pdf \
             --title "Advanced To-Do List (Windows build ${{ github.run_number }})" \
             --notes "Single-file Windows build of Advanced To-Do List ${{ github.run_number }}.
           Built from commit ${{ github.sha }} on a Windows runner. Screenshots in this

@@ -254,6 +254,8 @@ STRINGS = {
     "pdf_due": ("Due", "الاستحقاق"),
     "pdf_no_date": ("No date", "بدون تاريخ"),
     "pdf_overdue": ("Overdue", "متأخرة"),
+    "pdf_inside": ("Inside this report", "ما في هذا التقرير"),
+    "pdf_tasks": ("Tasks", "المهام"),
     "pdf_reminder": ("Reminder", "تنبيه"),
     "toggl_range_line": ("From {start} to {end}", "من {start} إلى {end}"),
     "toggl_export_csv": ("Export as CSV", "تصدير CSV"),

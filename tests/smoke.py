@@ -416,12 +416,15 @@ def run():
 
     pdf = os.path.join(TMP, "tasks-en.pdf")
     export.export_pdf(pdf, window.task_manager.tasks, "tester", "dark")
-    check("pdf file written (en)", os.path.getsize(pdf) > 1000)
+    check("pdf file written (en)", os.path.getsize(pdf) > 5000)
+    with open(pdf, "rb") as handle:
+        pages = handle.read().count(b"/Type /Page")
+    check("pdf report has a cover and a task page", pages >= 2)
 
     i18n.set("ar")
     pdf_ar = os.path.join(TMP, "tasks-ar.pdf")
     export.export_pdf(pdf_ar, window.task_manager.tasks, "tester", "light")
-    check("pdf file written (ar)", os.path.getsize(pdf_ar) > 1000)
+    check("pdf file written (ar)", os.path.getsize(pdf_ar) > 5000)
     i18n.set("en")
 
     # --- dialogs build without a display ----------------------------------
