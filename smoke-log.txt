@@ -1,0 +1,118 @@
+  ok   register new account
+  ok   duplicate username rejected
+  ok   login with right password
+  ok   login with wrong password fails
+  ok   unknown user fails
+  ok   password is hashed on disk
+  ok   login window opens main window
+  ok   task added
+  ok   importance stored
+  ok   default category is General
+  ok   hashtag search filters
+  ok   text search filters
+  ok   clearing search shows all
+  ok   task marked done
+  ok   done task keeps completed_at
+  ok   completed view shows it
+  ok   reminder stored
+  ok   due reminder fires and is cleared
+  ok   category added
+  ok   category view is empty
+  ok   calendar view is shown
+  ok   calendar keeps the chosen day
+  ok   task list comes back
+  ok   details save the title and notes
+  ok   details save the star
+  ok   details save the repeat rule
+  ok   details save the due date
+  ok   details save a step
+  ok   the last step ticks the task
+  ok   unticking a step reopens it
+  ok   quick add reads the date
+Traceback (most recent call last):
+  File "D:\a\advanced-todo-list\advanced-todo-list\tests\smoke.py", line 576, in <module>
+    sys.exit(run())
+             ^^^^^
+  File "D:\a\advanced-todo-list\advanced-todo-list\tests\smoke.py", line 464, in run
+    page = window.toggl_page
+           ^^^^^^^^^^^^^^^^^
+AttributeError: 'MainWindow' object has no attribute 'toggl_page'
+  ok   quick add reads the time into a reminder
+  ok   quick add reads the category
+  ok   quick add keeps the title clean
+  ok   quick add reads the repeat
+  ok   an unmatched tag stays in the title
+  ok   tasks survive reload
+  ok   ids survive reload
+  ok   overdue tasks land in their own group
+  ok   future tasks land in upcoming
+  ok   what was finished today has its group
+  ok   undated work shows under today
+  ok   alpha sort orders by name
+  ok   created sort is newest first
+  ok   the sort choice is remembered
+  ok   the category chip filters the list
+  ok   a section folds shut
+  ok   and opens again
+  ok   the focus picker offers the open tasks
+  ok   the clock runs
+  ok   pausing keeps the clock
+  ok   a finished session is stored
+  ok   the total adds up
+  ok   a session under a minute is not stored
+  ok   the focus page is showing
+  ok   no token means no pull
+  ok   a missing token is reported
+  ok   the token lands in its own file
+  ok   entries are cached
+  ok   the running entry is left out
+  ok   today adds up
+  ok   the month adds up
+  ok   the day list is newest first
+  ok   the task list is biggest first
+  ok   time reads as hours and minutes
+  ok   a fresh cache is reused, not re-fetched
+  ok   a refused token is reported
+  ok   a 402 is a limit, not a password problem
+  ok   the wait is respected before asking again
+  ok   project names are cached
+  ok   the top project uses the real name
+  ok   the export carries the project name
+  ok   no key means no pull
+  ok   a missing key is reported
+  ok   the key is stored and read back
+  ok   the cache keeps the tasks
+  ok   settings are never cached
+  ok   the cache reads back
+  ok   tombstones are dropped
+  ok   open tasks come before done ones
+  ok   the soonest due date leads
+  ok   a category id becomes its name
+  ok   the counts add up
+  ok   steps are counted
+  ok   grouping keeps the phone's order
+  ok   the phone page builds
+  ok   the phone page shows the phone's count
+  FAIL the phone page is showing 
+  ok   pasting 'k3y0nlyF0rTheTest123456' finds the key
+  ok   pasting 'https://todoery.jarvis-c6dff1.work' finds the key
+  ok   pasting 'https://todoery.jarvis-c6dff1.work' finds the key
+  ok   pasting 'https://todoery.jarvis-c6dff1.work' finds the key
+  ok   pasting 'https://todoery.jarvis-c6dff1.work' finds the key
+  ok   pasting '  "k3y0nlyF0rTheTest123456"  ' finds the key
+  ok   pasting 'https://todoery.jarvis-c6dff1.work' finds the key
+  ok   the link's own address is kept
+  ok   the status line shows that address
+  ok   clearing the cache forgets the address too
+  ok   unlinking leaves no key behind
+  ok   the top subject is the one worked on most
+  ok   the top project comes from the entries
+  ok   the busiest hour is found
+  ok   the busiest day is the biggest one
+  ok   average session is worked out
+  ok   days with time are counted
+  ok   the range keeps only its own days
+  ok   the export has a header and one row per entry
+  ok   the export carries the hours
+  ok   a covered range is recognised
+  ok   an uncovered range is noticed
