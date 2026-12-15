@@ -19,6 +19,7 @@ API_ROOT = "https://api.track.toggl.com/api/v9"
 PROJECTS_URL = API_ROOT + "/me/projects"
 TIMEOUT = 20
 CACHE_SECONDS = 300        # a pull younger than five minutes is reused
+PROJECT_SECONDS = 21600    # project names are asked for at most every six hours
 FIRST_WAIT_MINUTES = 15    # after a 402, wait before asking again
 MAX_WAIT_MINUTES = 60
 
@@ -98,6 +99,7 @@ def read_cache():
     data.setdefault("entries", [])
     data.setdefault("range", ["", ""])
     data.setdefault("projects", {})
+    data.setdefault("projects_at", "")
     data.setdefault("blocked_until", "")
     data.setdefault("wait_minutes", FIRST_WAIT_MINUTES)
     if not isinstance(data["entries"], list):
@@ -211,20 +213,26 @@ def refresh(force=False, now=None, days=30, start_date=None, end_date=None):
             write_cache(cache)
         raise
 
-    try:
-        projects = fetch_projects(token)
-    except TogglError as error:
-        if error.kind == "rate":          # the entries are still worth keeping
-            projects = dict(cache.get("projects") or {})
-        elif error.kind == "auth":
-            raise
-        else:
+    # Project names are only worth a second request when there is something
+    # to name, and only now and then: the free plan allows 30 requests an hour.
+    projects = dict(cache.get("projects") or {})
+    projects_at = str(cache.get("projects_at") or "")
+    asked_at = _stamp(projects_at)
+    stale = (not asked_at) or (now - asked_at).total_seconds() > PROJECT_SECONDS
+    if entries and (not projects or stale):
+        try:
+            projects = fetch_projects(token)
+            projects_at = now.isoformat(timespec="seconds")
+        except TogglError as error:
+            if error.kind == "auth":
+                raise
             projects = dict(cache.get("projects") or {})
 
     fresh = {
         "fetched_at": now.isoformat(timespec="seconds"),
         "entries": entries,
         "projects": projects,
+        "projects_at": projects_at,
         "range": [start, end],
         "blocked_until": "",
         "wait_minutes": FIRST_WAIT_MINUTES,
@@ -235,7 +243,20 @@ def refresh(force=False, now=None, days=30, start_date=None, end_date=None):
 
 # ---- reports, worked out here -------------------------------------------
 def _entry_start(entry):
-    return str(entry.get("start") or "")[:10]
+    """The entry's own day in this machine's time zone.
+
+    Toggl sends the start in UTC. Reading the first ten characters of that
+    stamp put anything tracked after midnight in Cairo on the day before, which
+    quietly moved hours out of "today".
+    """
+    raw = str(entry.get("start") or "")
+    try:
+        stamp = datetime.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return raw[:10]
+    if stamp.tzinfo is not None:
+        stamp = stamp.astimezone()
+    return stamp.date().isoformat()
 
 
 def in_range(entry, start=None, end=None):

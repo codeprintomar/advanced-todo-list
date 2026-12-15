@@ -48,12 +48,12 @@ jobs:
           }
 
       - name: Build the Windows executable
-        run: pyinstaller --noconfirm --clean AdvancedTodoList.spec
+        run: pyinstaller --noconfirm --clean --distpath build AdvancedTodoList.spec
 
       - name: Confirm the executable exists
         shell: pwsh
         run: |
-          $exe = Get-Item dist/AdvancedTodoList.exe
+          $exe = Get-Item build/AdvancedTodoList.exe
           "{0} - {1:N1} MB" -f $exe.Name, ($exe.Length / 1MB)
           if ($exe.Length -lt 10MB) { throw "executable is suspiciously small" }
 
@@ -68,13 +68,13 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path proof | Out-Null
-          $process = Start-Process -FilePath "dist\AdvancedTodoList.exe" `
+          $process = Start-Process -FilePath "build\AdvancedTodoList.exe" `
             -ArgumentList "--selftest", "proof" -PassThru -Wait
           "self-test exit code: $($process.ExitCode)"
           if ($process.ExitCode -ne 0) {
             Write-Host "Retrying with the offscreen Qt platform"
             $env:QT_QPA_PLATFORM = "offscreen"
-            $process = Start-Process -FilePath "dist\AdvancedTodoList.exe" `
+            $process = Start-Process -FilePath "build\AdvancedTodoList.exe" `
               -ArgumentList "--selftest", "proof" -PassThru -Wait
             "self-test exit code (offscreen): $($process.ExitCode)"
             if ($process.ExitCode -ne 0) { throw "the EXE could not render its screens" }
@@ -86,7 +86,7 @@ jobs:
         shell: pwsh
         run: |
           $env:QT_QPA_PLATFORM = ""
-          $app = Start-Process -FilePath "dist\AdvancedTodoList.exe" -ArgumentList "--demo" -PassThru
+          $app = Start-Process -FilePath "build\AdvancedTodoList.exe" -ArgumentList "--demo" -PassThru
           Start-Sleep -Seconds 12
           $app.Refresh()
           if ($app.HasExited) { throw "the app exited on its own (code $($app.ExitCode))" }
@@ -120,14 +120,34 @@ jobs:
           git commit -m "ci: screenshots from the Windows build" || echo "nothing new to commit"
           git push || echo "nothing to push"
 
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          Get-Item "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" | Select-Object FullName
+
+      - name: Build the Windows installer
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "installer\AdvancedTodoList.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+          $setup = Get-Item dist\AdvancedTodoList.exe
+          "{0} - {1:N1} MB" -f $setup.Name, ($setup.Length / 1MB)
+          if ($setup.Length -lt 10MB) { throw "the installer is suspiciously small" }
+
       - name: Publish the build as a release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest dist/AdvancedTodoList.exe proof/*.png proof/*.pdf \
+          gh release create latest dist/AdvancedTodoList.exe \
+            "build/AdvancedTodoList.exe#AdvancedTodoList-portable.exe" \
+            proof/*.png proof/*.pdf \
             --title "Advanced To-Do List (Windows build ${{ github.run_number }})" \
-            --notes "Single-file Windows build of Advanced To-Do List ${{ github.run_number }}.
-          Built from commit ${{ github.sha }} on a Windows runner. Screenshots in this
-          release were taken from this exact executable."
+            --notes "Advanced To-Do List ${{ github.run_number }}, as an installer.
+          Run AdvancedTodoList.exe, choose the folder (D: by default), and the program
+          keeps its account, tasks and saved sign-in in that same folder.
+          AdvancedTodoList-portable.exe is the same build without an installer.
+          Built from commit ${{ github.sha }} on a Windows runner; the screenshots in
+          this release were taken from this exact build."

@@ -338,6 +338,18 @@ class SettingsDialog(BaseDialog):
         self._refresh_token()
 
     # ---- handlers --------------------------------------------------------
+    def accept(self):
+        # A token typed and then closed without pressing Save still counts:
+        # he should not have to guess that the button is the only way in.
+        if self.token_edit.text().strip():
+            self._save_token()
+        super().accept()
+
+    def closeEvent(self, event):
+        if self.token_edit.text().strip():
+            self._save_token()
+        super().closeEvent(event)
+
     def _week_picked(self, _index):
         self.settings.set("first_weekday", int(self.week_combo.currentData()))
 

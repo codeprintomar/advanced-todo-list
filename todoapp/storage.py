@@ -127,6 +127,11 @@ class UserManager:
             return True, "welcome_back"
         return False, "err_bad_password"
 
+    def password_hash(self, username):
+        """The stored hash, for the saved sign-in's fingerprint. Never shown."""
+        record = self.users.get(username) or {}
+        return str(record.get("password") or "")
+
     # ---- profile picture -------------------------------------------------
     def avatar_path(self, username):
         record = self.users.get(username) or {}

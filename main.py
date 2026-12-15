@@ -10,7 +10,7 @@ import sys
 
 from PyQt5 import QtCore, QtGui, QtWidgets
 
-from todoapp import config, theme
+from todoapp import config, session, theme
 from todoapp.i18n import i18n, tr
 from todoapp.dialogs import SettingsDialog, TaskDetailsDialog
 from todoapp.storage import Task
@@ -59,10 +59,13 @@ class App:
     def signed_in(self, username, created=False):
         window = MainWindow(self, username)
         self._swap(window)
+        # he asked to type the password once, not every time he opens the app
+        session.remember(username, self.user_manager.password_hash(username))
         if created:
             window.toast.show_message(tr("account_created"), window.theme_name)
 
     def sign_out(self):
+        session.forget()
         self.show_login()
 
     def rebuild_window(self, state=None):
@@ -457,7 +460,11 @@ def main(argv=None):
         return qapp.exec_()
 
     app = App(qapp)
-    app.show_login()
+    remembered = session.restore(app.user_manager)
+    if remembered:
+        app.signed_in(remembered)
+    else:
+        app.show_login()
     return qapp.exec_()
 
 
