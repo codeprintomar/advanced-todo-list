@@ -296,6 +296,8 @@ class PhonePage(QtWidgets.QWidget):
             message = tr("phone_err_auth")
         elif error.kind == "not_found":
             message = tr("phone_err_notfound")
+        elif error.kind == "revoked":
+            message = tr("phone_err_revoked")
         elif error.kind == "network":
             message = tr("phone_err_network", detail=error.detail)
         elif error.kind == "bad_data":
@@ -354,6 +356,7 @@ class PhonePage(QtWidgets.QWidget):
 
     def unlink(self):
         sync_key.clear_key()
+        sync_api.save_base("")
         sync_api.clear_cache()
         self.notice.setVisible(False)
         self.show_cache()
