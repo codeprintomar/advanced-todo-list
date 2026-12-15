@@ -320,34 +320,9 @@ def run_selftest(out_dir, username="omar", password="demo1234"):
     main_window.focus_view.stop()
     main_window._select_view("all")
 
-    # 2f) the Toggl page, reading a demo cache (no token, no account, no network)
-    from todoapp import toggl_api
-    demo_now = datetime.datetime.now()
-    demo_entries = []
-    for back, minutes, task in ((0, 95, "Client site build"), (0, 40, "Invoices and admin"),
-                                (1, 130, "Client site build"), (2, 60, "Physics revision"),
-                                (3, 45, "Physics revision"), (4, 115, "Client site build"),
-                                (6, 80, "Invoices and admin")):
-        start = (demo_now - datetime.timedelta(days=back)).replace(hour=9, minute=0, second=0)
-        demo_entries.append({"description": task,
-                             "start": start.isoformat(),
-                             "stop": (start + datetime.timedelta(minutes=minutes)).isoformat(),
-                             "duration": minutes * 60})
-    toggl_api.write_cache({"fetched_at": demo_now.isoformat(timespec="seconds"),
-                           "entries": demo_entries,
-                           "range": [(demo_now.date() - datetime.timedelta(days=29)).isoformat(),
-                                     demo_now.date().isoformat()],
-                           "blocked_until": "", "wait_minutes": 15})
-    main_window.toast.hide()
-    main_window._select_view("toggl")
-    main_window.resize(1180, 980)
-    capture(main_window, "12-toggl-en-dark.png")
-    toggl_api.write_cache({"fetched_at": "", "entries": [], "range": ["", ""],
-                           "blocked_until": "", "wait_minutes": 15})
-    main_window._select_view("all")
-
     # 2h) the phone list, reading a demo copy (no key, no account, no network)
     from todoapp import sync_api, sync_key
+    demo_now = datetime.datetime.now()
     sync_key.save_key("demo-key-for-the-shot")
     sync_api.write_cache(_phone_demo(now=demo_now), now=demo_now)
     main_window.toast.hide()
@@ -434,6 +409,7 @@ def main(argv=None):
                               os.path.join(os.environ.get("TEMP", "/tmp"),
                                            "atodo-selftest"))
     config.migrate_legacy_data()
+    config.drop_removed_files()
 
     qapp = build_qapplication([argv[0]] + qt_args)
 
