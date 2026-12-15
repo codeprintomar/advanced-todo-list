@@ -37,7 +37,6 @@ ships its own icons and fonts and never calls out to the internet while it runs.
 - **Home screen groups.** Today, Overdue, Upcoming and Done today, each one
   folds away, with a sort menu (due date, date created, name, manual) and a
   category chip row that filters the page.
-- **Views.** All tasks, Calendar, Progress, Focus, Toggl time, Today, Upcoming,
   Completed, and one view per category.
 - **Focus clock.** Start it on a task, pause it, stop it. Sessions of a minute or
   more are kept with the task name and a running total.
@@ -46,8 +45,6 @@ ships its own icons and fonts and never calls out to the internet while it runs.
 - **Search.** Matches the text, the category, and `#tags` exactly.
 - **Export.** Excel (styled sheet, frozen header, filters) and PDF. Arabic comes
   out shaped and right to left in both.
-- **Toggl Track.** Opens the Toggl desktop app when you want to time a task, and
-  the Toggl page reads your own time entries: totals for today, this week and
   the last thirty days, by day and by task. Paste an API token in Settings and
   it is kept in its own file on your machine. Only the time-entry endpoint is
   used and every report is worked out in the app, so the account's small monthly
@@ -64,9 +61,7 @@ ships its own icons and fonts and never calls out to the internet while it runs.
 | --- | --- |
 | `Ctrl+N` | New task: puts the cursor in the box at the bottom |
 | `Ctrl+F` | Search |
-| `Ctrl+1` … `Ctrl+8` | All tasks, Calendar, Progress, Focus, Toggl time, Today, Upcoming, Completed |
 | `Ctrl+Shift+F` | Start or stop the focus clock |
-| `F5` | Refresh the page (pulls from Toggl when you are on that page) |
 | `Ctrl+E` | Export menu |
 | `Ctrl+,` | Settings |
 | `Esc` | Clear the search |
