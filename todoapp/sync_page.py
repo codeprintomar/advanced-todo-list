@@ -7,7 +7,7 @@ import datetime
 
 from PyQt5 import QtCore, QtWidgets
 
-from . import sync, sync_api, sync_key, theme
+from . import pairing, sync, sync_api, sync_key, theme
 from .i18n import month_name, tr
 
 
@@ -131,6 +131,8 @@ class PhonePage(QtWidgets.QWidget):
         key_row.addWidget(self.key_edit, 1)
         self.link_btn = self._button(palette, tr("phone_link"), self.link)
         key_row.addWidget(self.link_btn)
+        self.make_btn = self._button(palette, tr("phone_make_code"), self.make_code)
+        key_row.addWidget(self.make_btn)
         box.addLayout(key_row)
 
         self.store_label = QtWidgets.QLabel("")
@@ -208,6 +210,7 @@ class PhonePage(QtWidgets.QWidget):
         self.key_label.setVisible(not linked)
         self.key_edit.setVisible(not linked)
         self.link_btn.setVisible(not linked)
+        self.make_btn.setVisible(not linked)
         self.unlink_btn.setVisible(linked)
         self.refresh_btn.setEnabled(linked and self._thread is None)
 
@@ -291,6 +294,8 @@ class PhonePage(QtWidgets.QWidget):
             message = tr("phone_hint")
         elif error.kind == "auth":
             message = tr("phone_err_auth")
+        elif error.kind == "not_found":
+            message = tr("phone_err_notfound")
         elif error.kind == "network":
             message = tr("phone_err_network", detail=error.detail)
         elif error.kind == "bad_data":
@@ -326,6 +331,25 @@ class PhonePage(QtWidgets.QWidget):
         self.key_edit.clear()
         self.notice.setVisible(False)
         self.show_cache()
+        self.refresh()
+
+    def make_code(self):
+        """The other direction: make the code here for the phone to accept."""
+        code = pairing.generate()
+        sync_key.save_key(code)
+        sync_api.save_base(pairing.SITE)
+        sync_api.clear_cache()
+        self.notice.setVisible(False)
+        self.show_cache()
+        box = QtWidgets.QMessageBox(self)
+        box.setWindowTitle(tr("phone_make_code"))
+        box.setText(tr("phone_code_ready", code=code))
+        box.setInformativeText(tr("phone_code_hint"))
+        copy_btn = box.addButton(tr("phone_copy_code"), QtWidgets.QMessageBox.ActionRole)
+        box.addButton(tr("close"), QtWidgets.QMessageBox.RejectRole)
+        box.exec_()
+        if box.clickedButton() is copy_btn:
+            QtWidgets.QApplication.clipboard().setText(code)
         self.refresh()
 
     def unlink(self):
