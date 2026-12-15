@@ -12,7 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import config, sync_key
+from . import config, pairing, sync_key
 
 BASE_DEFAULT = "https://todoery.jarvis-c6dff1.workers.dev"
 TIMEOUT = 20
@@ -134,6 +134,11 @@ def fetch_state(key=None, base=None):
     key = sync_key.load_key() if key is None else key
     if not key:
         raise SyncError("no_key")
+    if pairing.looks_like_code(key):
+        try:
+            return pairing.fetch(key)
+        except pairing.PairError as error:
+            raise SyncError(error.kind, error.detail)
     data = _get((base or load_base()).rstrip("/") + "/api/todo/state", key)
     if not isinstance(data, dict) or not isinstance(data.get("tasks"), list):
         raise SyncError("bad_data", "the document has no task list")
@@ -144,6 +149,9 @@ def fetch_health(key=None, base=None):
     key = sync_key.load_key() if key is None else key
     if not key:
         raise SyncError("no_key")
+    if pairing.looks_like_code(key):
+        state = fetch_state(key)
+        return {"ok": True, "source": pairing.SITE, "rev": state.get("rev")}
     data = _get((base or load_base()).rstrip("/") + "/api/todo/health", key)
     if not isinstance(data, dict):
         raise SyncError("bad_data", "health is not an object")
@@ -152,6 +160,8 @@ def fetch_health(key=None, base=None):
 
 def host(base=None):
     """The worker's address without its scheme, for a short status line."""
+    if pairing.looks_like_code(sync_key.load_key()):
+        return pairing.SITE.replace("https://", "")
     text = (base or load_base()).rstrip("/")
     for prefix in ("https://", "http://"):
         if text.startswith(prefix):
