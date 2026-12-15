@@ -140,9 +140,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -x
+          cp build/AdvancedTodoList.exe dist/AdvancedTodoList-portable.exe
+          ls -la dist
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest dist/AdvancedTodoList.exe \
-            "build/AdvancedTodoList.exe#AdvancedTodoList-portable.exe" \
+          git push origin :refs/tags/latest || true
+          sleep 2
+          gh release create latest dist/AdvancedTodoList.exe dist/AdvancedTodoList-portable.exe \
             proof/*.png proof/*.pdf \
             --title "Advanced To-Do List (Windows build ${{ github.run_number }})" \
             --notes "Advanced To-Do List ${{ github.run_number }}, as an installer.
