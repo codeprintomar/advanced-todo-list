@@ -318,6 +318,17 @@ STRINGS = {
                       "قائمة التليفون بعتت حاجة النسخة دي مش قادرة تقراها."),
     "phone_err_server": ("The phone list answered with an error: {detail}",
                          "قائمة التليفون ردّت بخطأ: {detail}"),
+    "phone_make_code": ("Make a code", "اعمل كود"),
+    "phone_code_ready": ("Code: {code}", "الكود: {code}"),
+    "phone_code_hint": ("Open the phone app, Settings, Laptop link, and paste this code there. "
+                        "Then press Refresh here.",
+                        "افتح التطبيق على الموبايل، الإعدادات، ربط اللابتوب، والصق الكود ده هناك. "
+                        "بعدها اضغط تحديث هنا."),
+    "phone_copy_code": ("Copy", "انسخ"),
+    "phone_err_notfound": ("Nothing is saved under this code yet. Paste it in the phone first, "
+                           "then press Refresh.",
+                           "مفيش حاجة محفوظة تحت الكود ده لسه. الصقه في الموبايل الأول وبعدين "
+                           "اضغط تحديث."),
     "phone_stale": ("Showing the last copy, from {when}.",
                     "معروض آخر نسخة، من {when}."),
     # ---- settings
