@@ -16,7 +16,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PyQt5 import QtCore, QtWidgets  # noqa: E402
 
 import main as app_main  # noqa: E402
-from todoapp import dialogs, export, storage, theme, toggl, toggl_api  # noqa: E402
+from todoapp import dialogs, export, storage, theme  # noqa: E402
 from todoapp.i18n import i18n  # noqa: E402
 
 failures = []
@@ -227,103 +227,6 @@ def run():
     check("the focus page is showing", window.stack.currentIndex() == 3)
     window._select_view("all")
 
-    # --- toggl reader (no network: the request is swapped for a fake) ------
-    toggl_api.clear_token()
-    toggl_api.write_cache({"fetched_at": "", "entries": [], "blocked_until": "",
-                           "wait_minutes": toggl_api.FIRST_WAIT_MINUTES})
-    check("no token means no pull", toggl_api.has_token() is False)
-    try:
-        toggl_api.refresh(force=True)
-        check("a missing token is reported", False)
-    except toggl_api.TogglError as error:
-        check("a missing token is reported", error.kind == "no_token")
-
-    token_file = toggl_api.save_token("abc123token")
-    check("the token lands in its own file",
-          os.path.basename(token_file) == "toggl_token.txt" and toggl_api.load_token() == "abc123token")
-    if os.name != "nt":
-        check("only this account can read the token file",
-              (os.stat(token_file).st_mode & 0o777) == 0o600,
-              oct(os.stat(token_file).st_mode & 0o777))
-
-    calls = {"n": 0}
-
-    def fake_request(url, token):
-        calls["n"] += 1
-        if token == "expired":
-            raise toggl_api.TogglError("auth", "HTTP 401")
-        return [
-            {"description": "Client site", "start": "2026-12-09T09:00:00+00:00", "duration": 3600},
-            {"description": "Client site", "start": "2026-12-09T13:00:00+00:00", "duration": 1800},
-            {"description": "Invoices", "start": "2026-12-08T10:00:00+00:00", "duration": 900},
-            {"description": "Running now", "start": "2026-12-09T15:00:00+00:00", "duration": -1700000000},
-        ]
-
-    real_request = toggl_api._request
-    toggl_api._request = fake_request
-    cache = toggl_api.refresh(force=True, now=datetime.datetime(2026, 12, 9, 16, 0, 0))
-    check("entries are cached", len(cache["entries"]) == 4)
-    report = toggl_api.summarise(cache["entries"], today=datetime.date(2026, 12, 9))
-    check("the running entry is left out", report["count"] == 3, str(report["count"]))
-    check("today adds up", report["today"] == 5400, str(report["today"]))
-    check("the month adds up", report["total"] == 6300, str(report["total"]))
-    check("the day list is newest first", report["by_day"][0][0] == "2026-12-09")
-    check("the task list is biggest first",
-          report["by_task"][0] == ("Client site", 5400), str(report["by_task"]))
-    check("time reads as hours and minutes",
-          toggl_api.humanise(5400) == "1h 30m", toggl_api.humanise(5400))
-
-    before = calls["n"]
-    toggl_api.refresh(force=False, now=datetime.datetime(2026, 12, 9, 16, 2, 0))
-    check("a fresh cache is reused, not re-fetched", calls["n"] == before)
-
-    toggl_api.save_token("expired")
-    try:
-        toggl_api.refresh(force=True, now=datetime.datetime(2026, 12, 9, 17, 0, 0))
-        check("a refused token is reported", False)
-    except toggl_api.TogglError as error:
-        check("a refused token is reported", error.kind == "auth")
-
-    def fake_rate(url, token):
-        raise toggl_api.TogglError("rate", "HTTP 402")
-
-    toggl_api._request = fake_rate
-    try:
-        toggl_api.refresh(force=True, now=datetime.datetime(2026, 12, 9, 18, 0, 0))
-        check("a 402 is a limit, not a password problem", False)
-    except toggl_api.TogglError as error:
-        check("a 402 is a limit, not a password problem",
-              error.kind == "rate" and error.blocked_minutes >= 1,
-              "%s %s" % (error.kind, error.blocked_minutes))
-    try:
-        toggl_api.refresh(force=True, now=datetime.datetime(2026, 12, 9, 18, 5, 0))
-        check("the wait is respected before asking again", False)
-    except toggl_api.TogglError as error:
-        check("the wait is respected before asking again", error.kind == "rate")
-    # project names come from one extra read per pull
-    def fake_with_projects(url, token):
-        if url.endswith("/me/projects"):
-            return [{"id": 7, "name": "GradeOS"}, {"id": 2, "name": "Admin"}]
-        return [{"description": "Physics revision", "start": "2026-12-09T09:00:00+00:00",
-                 "duration": 3600, "project_id": 7}]
-
-    toggl_api._request = fake_with_projects
-    toggl_api.write_cache({"fetched_at": "", "entries": [], "range": ["", ""],
-                           "blocked_until": "", "wait_minutes": 15})
-    cache = toggl_api.refresh(force=True, now=datetime.datetime(2026, 12, 9, 19, 0, 0))
-    check("project names are cached", cache["projects"].get("7") == "GradeOS",
-          str(cache.get("projects")))
-    named = toggl_api.summarise(cache["entries"], today=datetime.date(2026, 12, 9),
-                                project_names=cache["projects"])
-    check("the top project uses the real name", named["top_project"][0][0] == "GradeOS",
-          str(named["top_project"]))
-    check("the export carries the project name",
-          "GradeOS" in toggl_api.to_csv(cache["entries"], cache["projects"]))
-    toggl_api._request = real_request
-    toggl_api.clear_token()
-    toggl_api.write_cache({"fetched_at": "", "entries": [], "blocked_until": "",
-                           "wait_minutes": toggl_api.FIRST_WAIT_MINUTES})
-
     # --- the phone list (read only, no network) ---------------------------
     from todoapp import sync, sync_api, sync_key
     sync_key.clear_key()
@@ -392,7 +295,7 @@ def run():
           window.phone_page.tile_values["total"].text() == "3",
           window.phone_page.tile_values["total"].text())
     window._select_view("phone")
-    check("the phone page is showing", window.stack.currentIndex() == 5)
+    check("the phone page is showing", window.stack.currentIndex() == 4)
     window._select_view("all")
 
     # the link he pastes may be the whole app link, not just the key
@@ -423,64 +326,6 @@ def run():
     sync_key.clear_key()
     sync_api.clear_cache()
     check("unlinking leaves no key behind", sync_key.has_key() is False)
-
-    # --- toggl range, leaders, insights and export ------------------------
-    sample = [
-        {"description": "Physics revision", "start": "2026-12-09T09:00:00+00:00",
-         "stop": "2026-12-09T10:30:00+00:00", "duration": 5400, "project_id": 7,
-         "tags": ["study"]},
-        {"description": "Physics revision", "start": "2026-12-08T14:00:00+00:00",
-         "stop": "2026-12-08T15:00:00+00:00", "duration": 3600, "project_id": 7},
-        {"description": "Client site", "start": "2026-12-06T11:00:00+00:00",
-         "stop": "2026-12-06T12:00:00+00:00", "duration": 3600, "project_id": 2},
-    ]
-    report = toggl_api.summarise(sample, today=datetime.date(2026, 12, 9))
-    check("the top subject is the one worked on most",
-          report["top_task"][0] == ("Physics revision", 9000), str(report["top_task"]))
-    check("the top project comes from the entries",
-          report["top_project"][0][1] == 9000, str(report["top_project"]))
-    check("the busiest hour is found", report["busiest_hour"][0] == 9,
-          str(report["busiest_hour"]))
-    check("the busiest day is the biggest one",
-          report["busiest_day"][0] == "2026-12-09", str(report["busiest_day"]))
-    check("average session is worked out", report["average_session"] == 4200,
-          str(report["average_session"]))
-    check("days with time are counted", report["active_days"] == 3)
-
-    ranged = toggl_api.filter_entries(sample, "2026-12-08", "2026-12-09")
-    check("the range keeps only its own days", len(ranged) == 2, str(len(ranged)))
-    csv_text = toggl_api.to_csv(ranged)
-    check("the export has a header and one row per entry",
-          len(csv_text.strip().splitlines()) == 3, str(len(csv_text.strip().splitlines())))
-    check("the export carries the hours", "1h 30m" in csv_text)
-
-    cache_with_range = {"fetched_at": "2026-12-09T10:00:00", "entries": sample,
-                        "range": ["2026-12-01", "2026-12-09"]}
-    check("a covered range is recognised",
-          toggl_api.covers(cache_with_range, "2026-12-02", "2026-12-09") is True)
-    check("an uncovered range is noticed",
-          toggl_api.covers(cache_with_range, "2026-11-01", "2026-12-09") is False)
-
-    page = window.toggl_page
-    toggl_api.write_cache({"fetched_at": "2026-12-09T16:00:00", "entries": sample,
-                           "range": ["2026-11-10", "2026-12-09"], "blocked_until": "",
-                           "wait_minutes": 15})
-    page.start_date = datetime.date(2026, 12, 1)
-    page.end_date = datetime.date(2026, 12, 9)
-    page.show_cache()
-    check("the page shows the top subject", page.top_subject_value.text() == "Physics revision",
-          page.top_subject_value.text())
-    check("the page shows the range total", page.range_value.text() == "3h 30m",
-          page.range_value.text())
-    check("the page lists the days", page.day_rows.count() == 3, str(page.day_rows.count()))
-    export_path = os.path.join(TMP, "toggl-export.csv")
-    with open(export_path, "w", encoding="utf-8-sig", newline="") as handle:
-        handle.write(toggl_api.to_csv(toggl_api.filter_entries(
-            sample, page.start_date.isoformat(), page.end_date.isoformat())))
-    check("the export file is written", os.path.getsize(export_path) > 100)
-    toggl_api.write_cache({"fetched_at": "", "entries": [], "range": ["", ""],
-                           "blocked_until": "", "wait_minutes": 15})
-    page.show_cache()
 
     # --- shortcuts and the click-inert window -----------------------------
     check("the shortcuts are bound", len(window._shortcuts) >= 12, str(len(window._shortcuts)))
@@ -545,11 +390,6 @@ def run():
     check("language switch keeps the window", isinstance(app.window, app_main.MainWindow))
     check("rtl applied", qapp.layoutDirection() == QtCore.Qt.RightToLeft)
     app.set_language("en")
-
-    # --- toggl ------------------------------------------------------------
-    check("toggl search returns a list", isinstance(toggl.candidate_paths(), list))
-    if os.name != "nt":
-        check("toggl absent on linux", toggl.find_toggl() is None)
 
     # --- profile picture --------------------------------------------------
     from PyQt5 import QtGui
