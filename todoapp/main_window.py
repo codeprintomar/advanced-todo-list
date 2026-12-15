@@ -671,6 +671,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.stack.setCurrentIndex(4)
             self.sub_label.setText(tr("toggl_sub"))
             self.toggl_page.show_cache()
+            self.toggl_page.auto_refresh()
             return
         if self.view == "phone":
             self.stack.setCurrentIndex(5)
