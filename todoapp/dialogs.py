@@ -5,7 +5,7 @@ import subprocess
 
 from PyQt5 import QtCore, QtGui, QtWidgets
 
-from . import config, icons, theme, toggl, toggl_api
+from . import config, icons, theme
 from .i18n import category_label, i18n, tr, weekday_names
 from .widgets import Avatar, IconButton
 
@@ -169,7 +169,7 @@ class ProfilePicDialog(BaseDialog):
 
 
 class SettingsDialog(BaseDialog):
-    """Language, theme, the Toggl path and where the data lives."""
+    """Language, theme and where the data lives."""
 
     language_changed = QtCore.pyqtSignal(str)
     theme_changed = QtCore.pyqtSignal(str)
@@ -178,7 +178,6 @@ class SettingsDialog(BaseDialog):
         theme_name = settings.get("theme")
         super().__init__(parent, theme_name, 460)
         self.settings = settings
-        self.token_saved = False     # so the window behind knows to reload
         self.setWindowTitle(tr("settings"))
         self._build()
 
@@ -241,64 +240,6 @@ class SettingsDialog(BaseDialog):
         form.addRow("", self.clock_check)
         layout.addWidget(appearance)
 
-        # integrations -----------------------------------------------------
-        integrations = QtWidgets.QGroupBox(tr("settings_integrations"))
-        integrations.setStyleSheet(appearance.styleSheet())
-        box = QtWidgets.QVBoxLayout(integrations)
-        box.setSpacing(8)
-        self.toggl_status = QtWidgets.QLabel()
-        self.toggl_status.setWordWrap(True)
-        self.toggl_status.setObjectName("Dim")
-        box.addWidget(self.toggl_status)
-        row = QtWidgets.QHBoxLayout()
-        row.setSpacing(8)
-        locate = QtWidgets.QPushButton(tr("toggl_locate"))
-        locate.setObjectName("GhostButton")
-        locate.setCursor(QtCore.Qt.PointingHandCursor)
-        locate.setStyleSheet("padding: 8px 14px; font-size: 9pt;")
-        locate.clicked.connect(self._locate_toggl)
-        row.addWidget(locate)
-        row.addStretch(1)
-        box.addLayout(row)
-
-        # the token lives in its own file; this field never shows it back
-        divider = QtWidgets.QFrame()
-        divider.setFixedHeight(1)
-        divider.setStyleSheet("background: %s;" % theme.palette(theme_name)["line"])
-        box.addWidget(divider)
-        token_label = QtWidgets.QLabel(tr("toggl_token_label"))
-        token_label.setStyleSheet("font-size: 9pt; font-weight: 600;")
-        box.addWidget(token_label)
-        token_hint = QtWidgets.QLabel(tr("toggl_token_hint"))
-        token_hint.setObjectName("Dim")
-        token_hint.setWordWrap(True)
-        box.addWidget(token_hint)
-
-        token_row = QtWidgets.QHBoxLayout()
-        token_row.setSpacing(8)
-        self.token_edit = QtWidgets.QLineEdit()
-        self.token_edit.setEchoMode(QtWidgets.QLineEdit.Password)
-        self.token_edit.setPlaceholderText("••••••••")
-        self.token_edit.setMinimumHeight(32)
-        token_row.addWidget(self.token_edit, 1)
-        save_token = QtWidgets.QPushButton(tr("toggl_save"))
-        save_token.setObjectName("GhostButton")
-        save_token.setCursor(QtCore.Qt.PointingHandCursor)
-        save_token.setStyleSheet("padding: 8px 14px; font-size: 9pt;")
-        save_token.clicked.connect(self._save_token)
-        token_row.addWidget(save_token)
-        self.remove_token = QtWidgets.QPushButton(tr("toggl_remove"))
-        self.remove_token.setObjectName("LinkButton")
-        self.remove_token.setCursor(QtCore.Qt.PointingHandCursor)
-        self.remove_token.clicked.connect(self._remove_token)
-        token_row.addWidget(self.remove_token)
-        box.addLayout(token_row)
-
-        self.token_status = QtWidgets.QLabel("")
-        self.token_status.setObjectName("Dim")
-        self.token_status.setWordWrap(True)
-        box.addWidget(self.token_status)
-        layout.addWidget(integrations)
 
         # data -------------------------------------------------------------
         data_box = QtWidgets.QGroupBox(tr("settings_data"))
@@ -334,21 +275,8 @@ class SettingsDialog(BaseDialog):
         buttons.addWidget(close)
         layout.addLayout(buttons)
 
-        self._refresh_toggl()
-        self._refresh_token()
 
     # ---- handlers --------------------------------------------------------
-    def accept(self):
-        # A token typed and then closed without pressing Save still counts:
-        # he should not have to guess that the button is the only way in.
-        if self.token_edit.text().strip():
-            self._save_token()
-        super().accept()
-
-    def closeEvent(self, event):
-        if self.token_edit.text().strip():
-            self._save_token()
-        super().closeEvent(event)
 
     def _week_picked(self, _index):
         self.settings.set("first_weekday", int(self.week_combo.currentData()))
@@ -362,47 +290,6 @@ class SettingsDialog(BaseDialog):
         name = self.theme_combo.currentData()
         self.settings.set("theme", name)
         self.theme_changed.emit(name)
-
-    def _refresh_toggl(self):
-        path = toggl.find_toggl(self.settings.get("toggl_path"))
-        if path:
-            self.toggl_status.setText(path)
-            self.toggl_status.setStyleSheet(
-                "color: %s; font-size: 9pt;" % theme.palette(self.settings.get("theme"))["green"])
-        else:
-            self.toggl_status.setText(tr("not_found"))
-            self.toggl_status.setStyleSheet(
-                "color: %s; font-size: 9pt;" % theme.palette(self.settings.get("theme"))["amber"])
-
-    def _refresh_token(self):
-        saved = toggl_api.has_token()
-        self.token_status.setText(tr("toggl_token_saved") if saved else tr("toggl_no_token"))
-        self.remove_token.setVisible(saved)
-        self.token_edit.setPlaceholderText("••••••••" if saved else "")
-
-    def _save_token(self):
-        token = self.token_edit.text().strip()
-        if not token:
-            return
-        toggl_api.save_token(token)
-        self.token_edit.clear()      # nothing on screen can carry it away
-        self._refresh_token()
-        self.token_status.setText(tr("toggl_token_ok"))
-        self.token_saved = True
-
-    def _remove_token(self):
-        toggl_api.clear_token()
-        toggl_api.write_cache({"fetched_at": "", "entries": [], "blocked_until": "",
-                               "wait_minutes": toggl_api.FIRST_WAIT_MINUTES})
-        self.token_saved = True
-        self._refresh_token()
-
-    def _locate_toggl(self):
-        path, _ = QtWidgets.QFileDialog.getOpenFileName(
-            self, tr("choose_exe"), "", tr("executables"))
-        if path:
-            self.settings.set("toggl_path", path)
-            self._refresh_toggl()
 
     def _open_data_folder(self):
         folder = config.data_dir()
