@@ -355,6 +355,8 @@ class TogglPage(QtWidgets.QWidget):
             message = tr("toggl_no_token")
         elif error.kind == "auth":
             message = tr("toggl_err_auth")
+            if error.detail:
+                message = "%s (%s)" % (message, error.detail)
         elif error.kind == "rate":
             message = tr("toggl_err_rate", n=max(1, error.blocked_minutes))
         elif error.kind == "network":
@@ -512,3 +514,23 @@ class TogglPage(QtWidgets.QWidget):
     def _on_thread_finished(self):
         self._thread = None
         self.refresh_btn.setEnabled(toggl_api.has_token())
+
+    def auto_refresh(self):
+        """Pull once on its own when the page opens with a token and no fresh data.
+
+        He pasted a token and expected the numbers to be there; making him find
+        the Refresh button first is what "the data doesn't arrive" felt like.
+        """
+        if self._thread is not None or not toggl_api.has_token():
+            return
+        cache = toggl_api.read_cache()
+        stamp = str(cache.get("fetched_at") or "")
+        if stamp:
+            try:
+                age = (datetime.datetime.now()
+                       - datetime.datetime.fromisoformat(stamp)).total_seconds()
+            except ValueError:
+                age = None
+            if age is not None and age < toggl_api.CACHE_SECONDS:
+                return
+        self.refresh()
