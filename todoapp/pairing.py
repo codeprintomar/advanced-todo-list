@@ -90,6 +90,8 @@ def fetch(code):
         raise PairError("bad_data", str(error))
     if not isinstance(state, dict) or not isinstance(state.get("tasks"), list):
         raise PairError("bad_data", "the snapshot has no task list")
+    if state.get("revoked"):
+        raise PairError("revoked", "the code was cancelled")
     return {
         "tasks": state.get("tasks") or [],
         "cats": state.get("cats") or [],
