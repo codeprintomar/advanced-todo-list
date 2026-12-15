@@ -382,6 +382,10 @@ class PhonePage(QtWidgets.QWidget):
         self.show_cache(cache)
 
     def _on_failed(self, error):
+        if error.kind in ("revoked", "not_found"):
+            # Nothing is behind this code any more. Keeping the last copy on
+            # screen would show tasks the phone has already cancelled.
+            sync_api.clear_cache()
         self.show_cache(error=error)
 
     def _on_thread_finished(self):
