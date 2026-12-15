@@ -325,6 +325,9 @@ STRINGS = {
                         "افتح التطبيق على الموبايل، الإعدادات، ربط اللابتوب، والصق الكود ده هناك. "
                         "بعدها اضغط تحديث هنا."),
     "phone_copy_code": ("Copy", "انسخ"),
+    "phone_err_revoked": ("That code was cancelled in the phone app. Make a new one there and "
+                          "paste it here.",
+                          "الكود ده اتلغى من التطبيق. اعمل كود جديد من هناك والصقه هنا."),
     "phone_err_notfound": ("Nothing is saved under this code yet. Paste it in the phone first, "
                            "then press Refresh.",
                            "مفيش حاجة محفوظة تحت الكود ده لسه. الصقه في الموبايل الأول وبعدين "
