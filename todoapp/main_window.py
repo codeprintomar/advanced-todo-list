@@ -4,11 +4,10 @@ import os
 
 from PyQt5 import QtCore, QtGui, QtWidgets
 
-from . import config, dialogs, export, icons, quickadd, theme, toggl
+from . import config, dialogs, export, icons, quickadd, theme
 from .i18n import category_label, i18n, tr
 from .storage import Task, TaskManager
 from .sync_page import PhonePage
-from .toggl_page import TogglPage
 from .widgets import (Avatar, CalendarView, ChipBar, EmptyState, FocusView, IconButton,
                       ProgressRow, SearchField, SectionHeader, StatsView, TaskRow, Toast,
                       set_clock_24h)
@@ -129,7 +128,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         for key, icon_name in (("all", "inbox"), ("calendar", "calendar"),
                                ("stats", "target"), ("focus", "timer"),
-                               ("toggl", "clock"), ("phone", "globe"),
+                               ("phone", "globe"),
                                ("today", "sun"),
                                ("upcoming", "clock"), ("done", "check")):
             button = self._nav_button(tr("nav_" + key), icon_name)
@@ -276,10 +275,6 @@ class MainWindow(QtWidgets.QMainWindow):
         self.sort_btn.clicked.connect(self._show_sort_menu)
         header.addWidget(self.sort_btn)
 
-        toggl_btn = IconButton("timer", self.theme_name, "mute", 17, tr("toggl_open"))
-        toggl_btn.clicked.connect(self._open_toggl)
-        header.addWidget(toggl_btn)
-
         self.theme_btn = IconButton("sun" if self.theme_name == "dark" else "moon",
                                     self.theme_name, "mute", 17, tr("switch_theme"))
         self.theme_btn.clicked.connect(
@@ -325,13 +320,11 @@ class MainWindow(QtWidgets.QMainWindow):
         self.stack = QtWidgets.QStackedWidget()
         self.focus_view = FocusView(self.theme_name)
         self.focus_view.session_finished.connect(self._on_focus_finished)
-        self.toggl_page = TogglPage(self.theme_name)
         self.phone_page = PhonePage(self.theme_name)
         self.stack.addWidget(self.scroll)
         self.stack.addWidget(self.calendar)
         self.stack.addWidget(self.stats_view)
         self.stack.addWidget(self.focus_view)
-        self.stack.addWidget(self.toggl_page)
         self.stack.addWidget(self.phone_page)
         box.addWidget(self.stack, 1)
 
@@ -391,7 +384,6 @@ class MainWindow(QtWidgets.QMainWindow):
             ("Ctrl+2", lambda: self._select_view("calendar")),
             ("Ctrl+3", lambda: self._select_view("stats")),
             ("Ctrl+4", lambda: self._select_view("focus")),
-            ("Ctrl+5", lambda: self._select_view("toggl")),
             ("Ctrl+6", lambda: self._select_view("today")),
             ("Ctrl+7", lambda: self._select_view("upcoming")),
             ("Ctrl+8", lambda: self._select_view("done")),
@@ -434,10 +426,7 @@ class MainWindow(QtWidgets.QMainWindow):
             self.focus_view.start()
 
     def _refresh_now(self):
-        if self.view == "toggl":
-            self.toggl_page.refresh()
-        else:
-            self._refresh()
+        self._refresh()
 
     def _make_inert(self, root):
         """Nothing that is not a real control reacts to a click."""
@@ -653,7 +642,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.progress.set_progress(done, total)
 
         self.chips.setVisible(self.view in ("all", "today", "upcoming", "done"))
-        plain = self.view not in ("calendar", "stats", "focus", "toggl", "phone")
+        plain = self.view not in ("calendar", "stats", "focus", "phone")
         self.sort_btn.setVisible(plain)
         self.search.setVisible(plain)
         self.export_btn.setVisible(plain)
@@ -667,14 +656,8 @@ class MainWindow(QtWidgets.QMainWindow):
             self.stack.setCurrentIndex(1)
             self._refresh_calendar()
             return
-        if self.view == "toggl":
-            self.stack.setCurrentIndex(4)
-            self.sub_label.setText(tr("toggl_sub"))
-            self.toggl_page.show_cache()
-            self.toggl_page.auto_refresh()
-            return
         if self.view == "phone":
-            self.stack.setCurrentIndex(5)
+            self.stack.setCurrentIndex(4)
             self.sub_label.setText(tr("phone_sub"))
             self.phone_page.show_cache()
             return
@@ -909,8 +892,6 @@ class MainWindow(QtWidgets.QMainWindow):
         dialog.language_changed.connect(self.controller.set_language)
         dialog.theme_changed.connect(self.controller.set_theme)
         dialog.exec_()
-        if dialog.token_saved:
-            self._refresh()      # the Toggl page has to know a token arrived
 
     def _open_profile(self):
         dialog = dialogs.ProfilePicDialog(
@@ -1000,28 +981,6 @@ class MainWindow(QtWidgets.QMainWindow):
                                 app_name=tr("app_name"), timeout=10)
         except Exception:
             self.toast.show_message("%s · %s" % (title, body), self.theme_name, 5000)
-
-    # ---- toggl -----------------------------------------------------------
-    def _open_toggl(self):
-        if os.name != "nt":
-            dialogs.notify(self, tr("toggl"), tr("toggl_windows_only"), self.theme_name)
-            return
-        path = toggl.find_toggl(self.settings.get("toggl_path"))
-        if not path:
-            candidates = toggl.candidate_paths(self.settings.get("toggl_path"))
-            text = tr("toggl_missing", paths="\n".join(candidates[:5]))
-            if dialogs.ask(self, tr("toggl"), text, tr("toggl_locate"), self.theme_name,
-                           danger=False):
-                chosen, _ = QtWidgets.QFileDialog.getOpenFileName(
-                    self, tr("choose_exe"), "", tr("executables"))
-                if chosen:
-                    self.settings.set("toggl_path", chosen)
-                    self._open_toggl()
-            return
-        try:
-            toggl.launch(path)
-        except Exception as error:
-            dialogs.warn(self, tr("toggl"), tr("toggl_failed", err=error), self.theme_name)
 
     # ---- tray / close ----------------------------------------------------
     def _setup_tray(self):
