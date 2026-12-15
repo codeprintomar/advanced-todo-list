@@ -505,12 +505,11 @@ class TaskManager:
 
 
 class Settings:
-    """App-level preferences (language, theme, Toggl path, last user)."""
+    """App-level preferences (language, theme, last user)."""
 
     DEFAULTS = {
         "language": "en",
         "theme": "dark",
-        "toggl_path": "",
         "last_user": "",
         "first_weekday": 5,   # Saturday, the way the week runs in Egypt
         "daily_goal": 5,
