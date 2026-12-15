@@ -78,8 +78,20 @@ def data_file(name):
 LEGACY_FILES = ("users.json",)
 
 
-LEGACY_FILES = ("users.json", "settings.json", "toggl_token.txt",
-                "phone_key.bin", "phone_key.txt")
+LEGACY_FILES = ("users.json", "settings.json", "phone_key.bin", "phone_key.txt")
+
+# Toggl was taken out of the program on his word ("شيل toggle. خالص").
+# Anything an older build saved for it is deleted, not carried over.
+REMOVED_FILES = ("toggl_token.txt", "toggl_cache.json")
+
+
+def drop_removed_files():
+    """Delete the files of features that no longer exist."""
+    for name in REMOVED_FILES:
+        try:
+            os.unlink(os.path.join(data_dir(), name))
+        except OSError:
+            pass
 
 
 def migrate_legacy_data():
